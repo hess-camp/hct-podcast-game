@@ -60,6 +60,17 @@
   #bKick{background:#ffe9ee;border-color:#be123c;box-shadow:0 5px 0 #be123c;color:#be123c}
   #bJump{grid-column:1/3;height:calc(var(--b)*.86);background:#e6ffe9;border-color:#15803d;box-shadow:0 5px 0 #15803d;color:#15803d}
   .btn.on{background:#ffe27a!important}
+  #bUlt{display:none;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);
+    width:min(210px,48vw);height:56px;z-index:8;pointer-events:auto;
+    background:linear-gradient(#ff4b3a,#e11d48);border-color:#7f1d1d;color:#fff;
+    font-size:30px;box-shadow:0 5px 0 #7f1d1d;text-shadow:0 2px 0 #7f1d1d;
+    animation:ultPulse .45s infinite alternate}
+  #bUlt.show{display:flex}
+  #bUlt small{color:#ffe14d;font-size:13px;opacity:1;font-weight:900}
+  @keyframes ultPulse{
+    from{box-shadow:0 5px 0 #7f1d1d,0 0 0 0 rgba(255,80,0,.85);filter:brightness(1)}
+    to{box-shadow:0 5px 0 #7f1d1d,0 0 18px 10px rgba(255,210,0,.6);filter:brightness(1.18)}
+  }
 
   @media (orientation:landscape){
     :root{--b:50px}
@@ -72,6 +83,7 @@
     #acts{right:calc(14px + env(safe-area-inset-right,0px));bottom:12px;gap:7px}
     #bCall{font-size:19px;box-shadow:0 4px 0 #1c4fa8}#bPunch,#bKick{font-size:24px}#bJump{font-size:21px}
     #muteBtn{top:62px}
+    #bUlt{bottom:72px;width:150px;height:44px;font-size:22px;box-shadow:0 4px 0 #7f1d1d}
   }
 
   /* ---------- Overlays ---------- */
@@ -157,6 +169,7 @@
     </div>
     <div id="banner"></div>
     <button id="muteBtn" aria-label="音效">🔊</button>
+    <div class="btn" id="bUlt">大絕招<small>緊急！</small></div>
 
     <!-- 開始畫面 -->
     <div class="ov show" id="ovTitle">
@@ -263,13 +276,17 @@ const CONFIG = {
   HERO_HP: 200,
   MON_HP: 1100,
   PUNCH_DMG: 8,  KICK_DMG: 12,
-  DUMBBELL_DMG: 8, MELEE_DMG: 6,
+  DUMBBELL_DMG: 35, MELEE_DMG: 27,
   DUMBBELL_SPEED: 340,
-  THROW_INTERVAL: [2.8, 4.4],          // 怪物丟啞鈴間隔(秒)，血量過半會更快
+  THROW_INTERVAL: [1.0, 1.5],          // 怪物丟啞鈴間隔(秒)，血量過半會更快
   BACKUP_COOLDOWN: 12,                 // 援兵冷卻(秒)；60 秒內大約可叫 2–3 次
   BACKUP_START_CD: 5,                  // 開場後還要等幾秒才能第一次叫援兵
-  BACKUP_DURATION: 5.5,                // 三兄弟留下來打的時間(秒)
+  BACKUP_DURATION: 5.5,                // 三兄弟留下來打的時間(秒)；出動期間主角無敵（不扣血）
   BRO_HIT_DMG: 3,
+  ULT_TIME: 20,                        // 剩餘 20 秒出現「大絕招」（每場一次）
+  ULT_DUR: 3.6,                        // 飛碟轟炸演出秒數
+  ULT_HP_FRAC: 0.03,                   // 轟炸後怪物血量改為 max 的 3%（至少 1，不會直接打死）
+  UFO_HEAD_IMG: "assets/ufo-girl-head.png",
   FONT: '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif',
 };
 
@@ -278,6 +295,8 @@ const CONFIG = {
  *   ?debug=fight     直接開打（略過開始畫面）
  *   ?debug=dumbbell  直接開打，並立刻丟一顆啞鈴
  *   ?debug=backup    直接開打，並立刻叫出三兄弟
+ *   ?debug=ult       直接開打，剩餘 20 秒（大絕招按鈕可按）
+ *   ?debug=ultboom   直接開打並立刻施放大絕招
  *   ?debug=win       直接進入「勝利寶箱」畫面
  *   ?debug=lose      直接進入「安慰獎寶箱」畫面
  *   ?debug=chest     同 win（加 &lose=1 變安慰獎）   ?debug=open  寶箱畫面並自動點兩下打開
@@ -334,6 +353,7 @@ const IMG = {
   heroBody: loadImg(CONFIG.HERO.BODY_IMG),
   monster:  loadImg(CONFIG.MONSTER_IMG),
   bros: CONFIG.BROS.map(b=>loadImg(b.HEAD_IMG)),
+  ufoGirl: loadImg(CONFIG.UFO_HEAD_IMG),
 };
 let monFlash=null;   // 怪物變白閃光版本
 function getMonFlash(){
@@ -452,6 +472,8 @@ function sfx(kind){
       case "squeak": tone(700,1100,.07,"square",.07); tone(1100,800,.06,"square",.06,.07); break;
       case "taunt":  tone(180,150,.1,"square",.06); tone(150,200,.1,"square",.06,.1); break;
       case "fake":   tone(160,500,.1,"sine",.16); tone(500,100,.2,"square",.1,.15); break;
+      case "ult":    tone(880,440,.16,"square",.12); tone(440,880,.16,"square",.12,.16); tone(660,330,.22,"sawtooth",.1,.32); noise(.12,.1,.2); break;
+      case "boom":   noise(.28,.32); tone(140,40,.4,"sine",.28); tone(90,30,.5,"triangle",.18); tone(50,20,.35,"sine",.14,.08); break;
       case "win": case "lose": case "chest": jingle(kind); break;
       default:       tone(300,200,.1,"sine",.1);
     }
@@ -559,6 +581,7 @@ function newGame(){
     mon:{x:W*0.72,hp:CONFIG.MON_HP,max:CONFIG.MON_HP,facing:-1,state:"idle",st:0,flash:0,stun:0,stunImm:0,vx:0,nextThrow:2.4,swipeCd:2,hitDone:true,aimH:34,burst:0},
     bros:[], dbs:[], fx:[], bub:null, slow:0, said:{},
     bk:{cd:CONFIG.BACKUP_START_CD, active:false, t:0},
+    ult:{used:false, active:false, t:0, ufo:null, bombs:[], flash:0, sliver:false, dropped:0},
     chest:{p:0, state:"closed", drop:0, t:0, group:"", fakedOut:false},
   };
 }
@@ -571,8 +594,8 @@ function setHeld(k,v){
   held[k]=v;
 }
 const KEYMAP={ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",ArrowUp:"up",KeyW:"up",ArrowDown:"down",KeyS:"down",
-  Space:"jump",KeyZ:"punch",KeyJ:"punch",KeyX:"kick",KeyK:"kick",KeyC:"call",KeyL:"call",KeyE:"call"};
-addEventListener("keydown",e=>{ const k=KEYMAP[e.code]; if(!k) return; e.preventDefault(); if(!e.repeat) setHeld(k,true); if(k==="up"&&!e.repeat) G.hero.buf.jump=0.16; });
+  Space:"jump",KeyZ:"punch",KeyJ:"punch",KeyX:"kick",KeyK:"kick",KeyC:"call",KeyL:"call",KeyE:"call",KeyU:"ult",KeyV:"ult"};
+addEventListener("keydown",e=>{ const k=KEYMAP[e.code]; if(!k) return; e.preventDefault(); if(!e.repeat) setHeld(k,true); if(k==="up"&&!e.repeat) G.hero.buf.jump=0.16; if(k==="ult"&&!e.repeat) fireUlt(); });
 addEventListener("keyup",e=>{ const k=KEYMAP[e.code]; if(!k) return; e.preventDefault(); setHeld(k,false); });
 addEventListener("blur",()=>{ for(const k in held) held[k]=false; });
 
@@ -585,6 +608,7 @@ function bindBtn(id,key){
   el.addEventListener("contextmenu",e=>e.preventDefault());
 }
 bindBtn("#bPunch","punch"); bindBtn("#bKick","kick"); bindBtn("#bJump","jump"); bindBtn("#bCall","call");
+$("#bUlt").addEventListener("pointerdown",e=>{ e.preventDefault(); e.stopPropagation(); fireUlt(); });
 // 方向鍵：整個十字區當成一個虛擬搖桿，手指滑動也能換方向
 (function(){
   const pad=$("#dpad"), ids=new Map();
@@ -780,8 +804,14 @@ const ATK={punch:{dur:.30,w0:.08,w1:.19,reach:84,dmg:()=>CONFIG.PUNCH_DMG,kb:150
            kick: {dur:.44,w0:.15,w1:.28,reach:94,dmg:()=>CONFIG.KICK_DMG, kb:330,stop:.075}};
 const JUMP_V=640, GRAV=1850;
 
+function heroBackupSafe(){ return !!(G&&G.bk&&G.bk.active) || !!(G&&G.ult&&G.ult.active); }
 function hurtHero(dmg,fromX,kb){
   const h=G.hero; if(h.inv>0||G.mode!=="play") return;
+  if(heroBackupSafe()){
+    fxText(h.x,165+h.y,pick(["無敵！","叮！","擋下來！"]),"#7af6ff",28);
+    G.fx.push({k:"star",x:h.x+rnd(-16,16),y:110+h.y+rnd(-10,10),vx:0,vy:-20,life:.35,max:.35,color:"#7af6ff",size:14,rot:rnd(0,6)});
+    return;
+  }
   if(h.crouch&&h.y<1) dmg=Math.ceil(dmg*0.6);
   h.hp=Math.max(0,h.hp-dmg); h.inv=1.1; h.stun=.28; h.atkT=0; h.vx=-sign(fromX-h.x)*kb; 
   G.shake=.3; G.hitstop=.09; sfx("hurt");
@@ -856,6 +886,121 @@ function callBackup(){
   const cries=["是沒看過 8+9 膩","打到你臉歪掉","看你還敢不敢"]; G.bros.forEach((b,i)=>{ b.say={text:cries[i],t:2.2,d:.05+i*.3}; });
   say("怎麼來這麼多人！？",1.6,true);
 }
+function fireUlt(){
+  if(!G||G.mode!=="play"||!G.ult||G.ult.used||G.ult.active) return;
+  if(G.time>CONFIG.ULT_TIME+0.05) return;
+  const u=G.ult;
+  u.active=true; u.used=true; u.t=0; u.sliver=false; u.flash=0; u.bombs=[]; u.dropped=0;
+  u.ufo={x:-110,h:270};
+  banner("大絕招！！",1600);
+  sfx("ult");
+  say("天上怎麼冒出飛碟！？",1.8,true);
+  const el=$("#bUlt"); if(el) el.classList.remove("show");
+}
+window.fireUlt=fireUlt;
+function ultSliver(){
+  const u=G.ult,m=G.mon; if(u.sliver) return;
+  u.sliver=true;
+  const sl=Math.max(1,Math.round(m.max*CONFIG.ULT_HP_FRAC));
+  if(m.hp>sl) m.hp=sl;
+}
+function updateUlt(dt){
+  const u=G.ult; if(!u||!u.active) return;
+  u.t+=dt; u.flash=Math.max(0,u.flash-dt*2.4);
+  const m=G.mon, dur=CONFIG.ULT_DUR, t=u.t, tgtX=m.x, tgtH=236;
+  if(t<0.7){
+    const e=1-Math.pow(1-t/0.7,2);
+    u.ufo.x=-110+(tgtX+16+110)*e;
+    u.ufo.h=300-(300-tgtH)*e+Math.sin(t*10)*8;
+  }else if(t<2.7){
+    u.ufo.x=tgtX+16+Math.sin((t-0.7)*3.2)*22;
+    u.ufo.h=tgtH+Math.sin(t*6)*10;
+    const drops=[0.75,1.2,1.65,2.15];
+    while(u.dropped<drops.length&&t>=drops[u.dropped]){
+      u.bombs.push({x:u.ufo.x+rnd(-10,10),h:u.ufo.h-18,vh:-40,rot:rnd(-.5,.5),dead:false});
+      u.dropped++; sfx("throw");
+    }
+  }else{
+    const k=Math.min(1,(t-2.7)/Math.max(0.05,dur-2.7));
+    u.ufo.x=tgtX+16+(W+120-(tgtX+16))*k;
+    u.ufo.h=tgtH+80*k;
+  }
+  for(const b of u.bombs){
+    if(b.dead) continue;
+    b.vh-=980*dt; b.h+=b.vh*dt; b.rot+=3*dt;
+    if(b.h<=78){
+      b.dead=true; b.h=78;
+      G.shake=Math.max(G.shake,.62); u.flash=1;
+      sfx("boom");
+      fxBurst(b.x,90,16,["#ffd23f","#ff6a1a","#fff","#ff3d7f"]);
+      fxText(b.x+rnd(-20,20),130+rnd(0,20),pick(["轟！","砰！","BANG!","炸啦！"]),pick(["#ff6a1a","#fff","#ffd23f"]),42);
+      m.sq=.45; m.flash=.25; m.vx+=rnd(-90,90); m.stun=.4;
+      ultSliver();
+    }
+  }
+  if(t>=dur){ u.active=false; u.bombs=[]; }
+}
+function drawUfo(c,x,y,t){
+  c.save(); c.translate(x,y);
+  c.rotate(Math.sin(t*4)*.06);
+  // beam (goofy)
+  c.fillStyle="rgba(120,255,180,.12)";
+  c.beginPath(); c.moveTo(-18,10); c.lineTo(18,10); c.lineTo(50,110); c.lineTo(-50,110); c.closePath(); c.fill();
+  // saucer bottom
+  c.fillStyle="#8a93a6"; c.strokeStyle="#2b3a67"; c.lineWidth=3;
+  c.beginPath(); c.ellipse(0,16,62,16,0,0,7); c.fill(); c.stroke();
+  c.fillStyle="#c9d2e3";
+  c.beginPath(); c.ellipse(0,10,70,18,0,0,7); c.fill(); c.stroke();
+  // rim lights
+  for(let i=0;i<7;i++){
+    const a=-Math.PI+i*(Math.PI/6), lx=Math.cos(a)*52, ly=10+Math.sin(a)*10;
+    const on=(Math.floor(t*8)+i)%2===0;
+    c.fillStyle=on?"#ffe14d":"#ff5a5f";
+    c.beginPath(); c.arc(lx,ly,4.5,0,7); c.fill();
+  }
+  // dome
+  c.fillStyle="rgba(170,230,255,.85)"; c.strokeStyle="#2b3a67"; c.lineWidth=2.5;
+  c.beginPath(); c.ellipse(0,-8,30,24,0,Math.PI,0); c.fill(); c.stroke();
+  // girl head in the dome
+  const img=IMG.ufoGirl, hh=58;
+  c.save(); c.translate(0,6);
+  if(!drawHead(c,img,hh,Math.sin(t*3)*.05)){
+    c.fillStyle="#ffd9b8"; c.strokeStyle="#3a2a2a"; c.lineWidth=2;
+    c.beginPath(); c.arc(0,-hh*0.5,hh*0.42,0,7); c.fill(); c.stroke();
+  }
+  c.restore();
+  // little flag
+  c.fillStyle="#ff3d7f"; c.fillRect(26,-28,3,18);
+  c.beginPath(); c.moveTo(29,-28); c.lineTo(46,-22); c.lineTo(29,-16); c.closePath(); c.fill();
+  c.restore();
+}
+function drawBomb(c,x,y,rot){
+  c.save(); c.translate(x,y); c.rotate(rot);
+  c.fillStyle="#222"; c.strokeStyle="#111"; c.lineWidth=2;
+  c.beginPath(); c.ellipse(0,6,11,13,0,0,7); c.fill(); c.stroke();
+  c.fillStyle="#c9ced6"; c.fillRect(-2,-8,4,8);
+  c.strokeStyle="#ffd23f"; c.lineWidth=2;
+  c.beginPath(); c.moveTo(0,-8); c.quadraticCurveTo(8,-16,4,-22); c.stroke();
+  c.fillStyle="#ff6a1a"; c.beginPath(); c.arc(4,-22,3,0,7); c.fill();
+  c.restore();
+}
+function drawUlt(c,t){
+  const u=G.ult; if(!u||(!u.active&&!(u.bombs&&u.bombs.length))) return;
+  if(u.ufo){
+    shadow(c,u.ufo.x,46,u.ufo.h);
+    drawUfo(c,u.ufo.x,gy-u.ufo.h,t);
+  }
+  for(const b of (u.bombs||[])){
+    if(b.dead) continue;
+    drawBomb(c,b.x,gy-b.h,b.rot);
+  }
+  if(u.flash>0){
+    c.save(); c.fillStyle=`rgba(255,${180+Math.floor(u.flash*70)},80,${0.55*u.flash})`;
+    c.fillRect(-20,-20,W+40,H+40);
+    c.restore();
+  }
+}
+
 function updateBros(dt){
   const m=G.mon, bk=G.bk;
   for(const b of G.bros){
@@ -947,6 +1092,7 @@ function update(dt){
   G.fx=G.fx.filter(f=>f.life>0);
 
   if(G.mode==="play"||G.mode==="ko"){
+    if(G.ult&&G.ult.active){ if(G.hitstop>0) G.hitstop=0; updateUlt(dt); return; }
     if(G.hitstop>0){ G.hitstop-=dt; return; }
     if(G.mode==="play"){
       updateHero(dt); updateMon(dt);
@@ -1014,6 +1160,17 @@ function drawHero(c,h,t,alpha){
   c.save(); c.translate(h.x,gy-h.y); c.scale(h.facing,1);
   { const air=h.y>1?clamp(h.vy/3000,-.1,.14):0, sq=air-.22*(h.landT/.2)-.3*(h.flat/.28); c.scale(1-sq*.7,1+sq); }
   if(alpha!==undefined) c.globalAlpha=alpha;
+  if(heroBackupSafe()){
+    const pulse=.62+.38*Math.sin(t*8);
+    c.save();
+    c.fillStyle=`rgba(90,230,255,${.18+.14*pulse})`;
+    c.beginPath(); c.ellipse(0,-72,58,102,0,0,7); c.fill();
+    c.strokeStyle=`rgba(255,230,90,${.55+.4*pulse})`; c.lineWidth=3.5;
+    c.beginPath(); c.ellipse(0,-72,54,98,0,0,7); c.stroke();
+    c.strokeStyle=`rgba(130,255,255,${.35+.3*pulse})`; c.lineWidth=2;
+    c.beginPath(); c.ellipse(0,-72,62,108,0,0,7); c.stroke();
+    c.restore();
+  }
   const L=38, hipY=-L+P.drop-(P.bob*0.3);
   const bodyOK=IMG.heroBody.ok;
   const TW=C.BODY_W, TH=bodyOK?TW*IMG.heroBody.img.naturalHeight/IMG.heroBody.img.naturalWidth:62;
@@ -1077,6 +1234,14 @@ function drawHero(c,h,t,alpha){
   }
   c.restore();
   c.restore();
+  if(heroBackupSafe()){
+    c.save(); c.scale(h.facing,1);
+    const bob=Math.sin(t*7)*5, ty=torsoTop-C.HEAD_H-6+bob;
+    c.font='900 22px '+CONFIG.FONT; c.textAlign='center'; c.textBaseline='middle'; c.lineJoin='round';
+    c.lineWidth=6; c.strokeStyle='#143a7a'; c.fillStyle='#7af6ff';
+    c.strokeText('無敵',0,ty); c.fillText('無敵',0,ty);
+    c.restore();
+  }
   c.restore();
 }
 
@@ -1363,6 +1528,7 @@ function render(){
   drawFx(c);
   if(G.bub){ const m=G.mon, b=G.bub; const k=Math.min(1,(b.max-b.t)/.12); c.save(); c.translate(0,(1-k)*8); c.globalAlpha=Math.min(1,b.t/.2)*k;
     bubble(c,m.x+m.facing*80,gy-CONFIG.MONSTER_H*.9,b.text,22,-m.facing*34,true); c.restore(); }
+  if(G.ult&&(G.ult.active||(G.ult.bombs&&G.ult.bombs.length))) drawUlt(c,t);
   c.restore();
 }
 
@@ -1375,10 +1541,15 @@ function updateHud(){
   const bk=G.bk, ready=bk.cd<=0&&!bk.active;
   const frac=bk.active?1:1-bk.cd/CONFIG.BACKUP_COOLDOWN;
   $("#bkBar i").style.width=(clamp(frac,0,1)*100)+"%";
-  $("#bkTxt").textContent=bk.active?"援兵出動中！":(ready?"援兵：準備好了！":"援兵：冷卻 "+Math.ceil(bk.cd)+" 秒");
+  $("#bkTxt").textContent=bk.active?"援兵出動中！無敵！":(ready?"援兵：準備好了！":"援兵：冷卻 "+Math.ceil(bk.cd)+" 秒");
   const bc=$("#bCall"); bc.classList.toggle("ready",ready); bc.classList.toggle("cool",!ready&&!bk.active);
   bc.querySelector(".fill").style.height=(clamp(frac,0,1)*100)+"%";
   $("#bCallTxt").textContent=ready?"呼叫援兵！":(bk.active?"援兵出動":"援兵 "+Math.ceil(bk.cd)+"s");
+  const ultBtn=$("#bUlt");
+  if(ultBtn){
+    const show=G.mode==="play"&&G.ult&&!G.ult.used&&!G.ult.active&&G.time<=CONFIG.ULT_TIME;
+    ultBtn.classList.toggle("show",!!show);
+  }
 }
 
 /* ---------- 主迴圈 ---------- */
@@ -1396,9 +1567,10 @@ window.__step=function(sec){ const n=Math.round(sec*60); for(let i=0;i<n;i++) up
 resize();
 requestAnimationFrame(t=>{ last=t; loop(t); });
 (function boot(){
-  if(DEBUG==="fight"||DEBUG==="dumbbell"||DEBUG==="backup"){ startFight(); G.bk.cd=(DEBUG==="backup")?0:G.bk.cd;
+  if(DEBUG==="fight"||DEBUG==="dumbbell"||DEBUG==="backup"||DEBUG==="ult"||DEBUG==="ultboom"){ startFight(); G.bk.cd=(DEBUG==="backup")?0:G.bk.cd;
     if(DEBUG==="dumbbell"){ G.mon.state="wind"; G.mon.st=.3; G.hero.x=W*0.3; }
-    if(DEBUG==="backup"){ setTimeout(()=>callBackup(),400); } }
+    if(DEBUG==="backup"){ setTimeout(()=>callBackup(),400); }
+    if(DEBUG==="ult"||DEBUG==="ultboom"){ G.time=CONFIG.ULT_TIME; if(DEBUG==="ultboom") setTimeout(()=>fireUlt(),350); } }
   else if(DEBUG==="win"||DEBUG==="lose"){ toChest(DEBUG==="win"); }      // 直接進寶箱（勝利 / 安慰獎）
   else if(DEBUG==="chest"||DEBUG==="open"){ toChest(Q.get("lose")?false:true); }
   else setMode("title");
