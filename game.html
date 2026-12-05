@@ -190,6 +190,7 @@
     #ovTitle .sub{display:none}
     .lockNote{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:16px;margin:0;padding:3px 12px;white-space:nowrap;z-index:6}
     #ovName h2.nm{font-size:32px}#ovName select{font-size:18px;padding:5px 10px;margin-top:2px}#ovName label{display:none}#ovName a.walkin{font-size:18px;padding:4px 10px;margin-top:4px}#ovName .big{font-size:24px;padding:4px 30px;margin-top:6px}#nameList div{font-size:19px;padding:7px 12px}#ovName .sub{display:none}#ovName .pick-sheet{margin-top:6px;padding:10px 12px;max-height:78%}
+    #banner{top:17%;font-size:clamp(28px,9vh,52px);-webkit-text-stroke:3px #fff;text-shadow:0 3px 0 #ffd23f,0 7px 0 #2b3a67}
     #ovChest{align-items:flex-start;justify-content:center;width:50%;padding-left:calc(env(safe-area-inset-left,0px) + 3%);padding-right:0}
     #ovChest #chestTop,#ovChest #chestBottom{align-items:flex-start;display:flex;flex-direction:column}
     #chestBottom{margin-top:10px}
@@ -347,7 +348,7 @@ const CONFIG = {
   ULT_HP_FRAC: 1/3,                    // 轟炸後怪物血量改為原本 max 的 1/3（取較小值，至少 1，不會直接打死）
   UFO_HEAD_IMG: "assets/ufo-girl-head.png",
   /* ---- 天神（原三兄弟第二位，現在是男性天神）：結局時從天而降、滿天蝴蝶、變出寶箱 ---- */
-  GOD_HEAD_IMG: "assets/brother-2-head.png",
+  GOD_HEAD_IMG: "assets/god-head.png",
   GOD_REVEAL: 2.9,        // 天神出現後第幾秒變出寶箱
   GOD_LEAVE: 4.8,         // 第幾秒開始飛走
   GOD_BUTTERFLIES: 110,   // 蝴蝶數量（手機可調小）
@@ -992,9 +993,18 @@ function updateHero(dt){
 function callBackup(){
   const bk=G.bk; if(G.mode!=="play"||bk.cd>0||bk.active) return;
   bk.active=true; bk.t=0; bk.cd=CONFIG.BACKUP_COOLDOWN; sfx("call");
-  const m=G.mon, side=(m.x>W/2)?-1:1;      // 站在怪物靠畫面中間的那一側
-  G.bros=[0,1].map(i=>({i,side,x:side<0?-50-i*46:W+50+i*46,state:"run",t:0,fightT:0,swing:-1,nextSwing:.15+i*.27,hitDone:true,walkT:rnd(0,3),face:-side,lane:[16,-6][i],said2:false}));
+  const m=G.mon;
+  // 一位從左、一位從右進場，分站兩側，臉與對話都看得到
+  G.bros=[
+    {i:0,side:-1,x:-70,state:"run",t:0,fightT:0,swing:-1,nextSwing:.15,hitDone:true,walkT:rnd(0,3),face:1,lane:10,said2:false},
+    {i:1,side: 1,x:W+70,state:"run",t:0,fightT:0,swing:-1,nextSwing:.42,hitDone:true,walkT:rnd(0,3),face:-1,lane:10,said2:false}
+  ];
   banner("兄弟來啦！",1900); G.slow=1.1; G.shake=.35;
+  // 主角若跟左邊／右邊的兄弟太近，稍微讓出位置，避免臉重疊
+  { const margin=58, clear=86;
+    if(G.hero.x<margin+clear) G.hero.x=clamp(Math.min(Math.max(G.hero.x,margin+clear), G.mon.x-70), 90, W-90);
+    if(G.hero.x>W-margin-clear) G.hero.x=clamp(Math.max(Math.min(G.hero.x,W-margin-clear), G.mon.x+70), 90, W-90);
+  }
   const cries=["是沒看過 8+9 膩","看你還敢不敢"]; G.bros.forEach((b,i)=>{ b.say={text:cries[i],t:2.2,d:.05+i*.3}; }); // 第三句「打到你臉歪掉」由兄弟 1 在開打後說
   say("怎麼來這麼多人！？",1.6,true);
 }
@@ -1114,13 +1124,24 @@ function drawUlt(c,t){
   }
 }
 
+function broTx(b){
+  const m=G.mon, h=G.hero, margin=58, monClear=landscape?128:118, heroClear=80;
+  let tx=m.x+b.side*monClear;
+  tx=clamp(tx,margin,W-margin);
+  if(Math.abs(tx-m.x)<monClear-2){ tx=clamp(m.x+b.side*monClear,margin,W-margin); }
+  if(Math.abs(tx-h.x)<heroClear) tx=clamp(h.x+b.side*heroClear,margin,W-margin);
+  // 兩人永遠一左一右，不交叉
+  if(b.side<0) tx=Math.min(tx, (G.bros[1]?G.bros[1].x:W)-90, W*0.46);
+  else tx=Math.max(tx, (G.bros[0]?G.bros[0].x:0)+90, W*0.54);
+  return clamp(tx,margin,W-margin);
+}
 function updateBros(dt){
   const m=G.mon, bk=G.bk;
   for(const b of G.bros){
     b.walkT+=dt; b.hs=b.hs||{a:0,v:0,s:0,sv:0}; spring(b.hs,dt);
     if(b.say){ if(b.say.d>0){ b.say.d-=dt; if(b.say.d<=0) sfx('squeak'); } else b.say.t-=dt; if(b.say.t<=0) b.say=null; }
     if(b.state==='run'&&Math.random()<dt*8) fxDust(b.x,gy+b.lane);
-    const tx=clamp(m.x+b.side*(74+b.i*40),30,W-30);
+    const tx=broTx(b);
     if(b.state==="run"){
       const d=tx-b.x; b.face=sign(d); b.x+=sign(d)*Math.min(Math.abs(d),330*dt);
       if(Math.abs(d)<5){ b.state="fight"; b.fightT=0; }
@@ -1138,8 +1159,8 @@ function updateBros(dt){
         if(b.swing>=1){ b.swing=-1; b.nextSwing=.62+rnd(0,.1); }
       }
       if(b.fightT>=CONFIG.BACKUP_DURATION) b.state="leave";
-    } else { // leave
-      const ex=b.side<0?-70:W+70; b.face=sign(ex-b.x); b.x+=b.face*340*dt; b.swing=-1;
+    } else { // leave：各回自己進來的那一側
+      const ex=b.side<0?-80:W+80; b.face=sign(ex-b.x); b.x+=b.face*340*dt; b.swing=-1;
     }
   }
   G.bros=G.bros.filter(b=>!(b.state==="leave"&&(b.x<-60||b.x>W+60)));
@@ -1421,9 +1442,9 @@ function drawBro(c,b,t){
   // 前手 + 棍子
   const frontArmX=19, fsY=tTop+9;
   let phi;   // 棍子角度（0 = 水平朝前，負 = 朝上）
-  if(b.swing>=0){ const p=clamp(b.swing,0,1); const e=p<.5?(p/.5):1; phi=-2.1+2.8*Math.pow(e,2); if(p>.5) phi=.7-(p-.5)*.5; }
-  else if(running) phi=-1.15+sw*.15;
-  else phi=-1.4+Math.sin(t*6+b.i)*.1;
+  if(b.swing>=0){ const p=clamp(b.swing,0,1); const e=p<.5?(p/.5):1; phi=-1.15+2.0*Math.pow(e,2); if(p>.5) phi=.85-(p-.5)*.4; }
+  else if(running) phi=-0.55+sw*.15;
+  else phi=-0.55+Math.sin(t*6+b.i)*.08;
   const th=phi*.85;
   const hxp=frontArmX+Math.cos(th)*20, hyp=fsY+Math.sin(th)*20+4;
   limb(c,frontArmX,fsY,hxp,hyp,11,S.sleeves?S.top:S.skin,"#222");
@@ -1444,7 +1465,8 @@ function drawBro(c,b,t){
   if(!ok){ c.rotate(tilt); c.fillStyle="#ffd9b8"; c.strokeStyle="#333"; c.lineWidth=3; c.beginPath(); c.arc(0,-hh/2,hh*.42,0,7); c.fill(); c.stroke(); c.fillStyle="#222"; c.beginPath(); c.arc(-7,-hh*.55,3,0,7); c.arc(8,-hh*.55,3,0,7); c.fill(); c.rotate(-tilt); }
   // 帽子（純色、無標誌）
   if(S.cap){
-    const hw=hh*0.40, capBot=-hh*0.64, capTop=-hh-4;
+    // 帽子戴在頭髮上方，不蓋住額頭或臉
+    const hw=hh*0.40, capBot=-hh+3, capTop=-hh-22;
     c.save(); c.rotate(tilt);
     c.fillStyle=S.cap; c.strokeStyle=S.capLine; c.lineWidth=3;
     c.beginPath(); c.moveTo(-hw-5,capBot); c.bezierCurveTo(-hw-8,capTop+6,-hw*.5,capTop-2,0,capTop-2); c.bezierCurveTo(hw*.5,capTop-2,hw+8,capTop+6,hw+5,capBot); c.closePath(); c.fill(); c.stroke();
@@ -1454,7 +1476,7 @@ function drawBro(c,b,t){
   }
   c.restore();
   c.restore();
-  if(b.say&&!(b.say.d>0)) bubble(c,b.x,gy+b.lane-148-(b.i===1?36:0),b.say.text,17,0,false);
+  if(b.say&&!(b.say.d>0)){ const by=gy+b.lane-178, bx=b.x+b.side*(landscape?42:16); bubble(c,bx,by,b.say.text,17,b.side*14,false); }
 }
 
 /* =====================================================================
@@ -1658,11 +1680,17 @@ function drawBf(c,z){
     if(b.z!==z) continue;
     const a=Math.min(1,(T-b.born)/.5)*(1-clamp(T-b.fadeAt,0,1)); if(a<=0) continue;
     const k=b.size/84, sx=.28+.72*Math.abs(Math.sin(b.fl));
+    const fz=godFaceZone();
+    if(fz && Math.hypot(b.x-fz.x, b.y-fz.y) < fz.r + b.size*0.55) continue;  // 不蓋住天神的臉
     c.save(); c.globalAlpha=a; c.translate(b.x,b.y); c.rotate(b.ang+Math.PI/2); c.scale(sx*k,k); c.drawImage(BF_SPR[b.c],-48,-44); c.restore();
   }
 }
 function drawSparks(c){
-  for(const s of G.gsp||[]){ const a=clamp(s.life/s.max,0,1); c.save(); c.globalAlpha=a; c.fillStyle=s.col; c.strokeStyle="rgba(190,130,20,.7)"; c.lineWidth=1.5; star(c,s.x,s.y,s.size*(.4+a*.8),s.rot); c.fill(); c.stroke(); c.restore(); }
+  const z=godFaceZone();
+  for(const s of G.gsp||[]){
+    if(z && Math.hypot(s.x-z.x,s.y-z.y)<z.r+s.size) continue;
+    const a=clamp(s.life/s.max,0,1); c.save(); c.globalAlpha=a; c.fillStyle=s.col; c.strokeStyle="rgba(190,130,20,.7)"; c.lineWidth=1.5; star(c,s.x,s.y,s.size*(.4+a*.8),s.rot); c.fill(); c.stroke(); c.restore();
+  }
 }
 function drawGod(c){
   const ch=G.chest; if(!ch||!ch.god) return; const g=godGeom(ch); if(!g.visible||g.alpha<=0) return;
@@ -1698,15 +1726,15 @@ function drawGod(c){
   c.fillStyle="#ffd23f"; c.strokeStyle="#8a5a00"; c.lineWidth=3; rr(c,-34,14,68,11,4); c.fill(); c.stroke();
   c.fillStyle="#ff4d6d"; c.beginPath(); c.arc(0,19.5,6,0,7); c.fill(); c.stroke();
   // ---- 手臂（肌肉男）----
-  const aS=g.wave?-1.1+Math.sin(T*2)*.06:.95+(-1.1-.95)*ease(g.conj);
-  const aW=g.wave?4.39+Math.sin(T*9)*.4:2.19+(4.39-2.19)*ease(g.conj);
+  const aS=g.wave?-0.85+Math.sin(T*2)*.06:1.05+(-0.85-1.05)*ease(g.conj);
+  const aW=g.wave?4.45+Math.sin(T*9)*.4:2.19+(4.45-2.19)*ease(g.conj);
   const arm=(sx,a,gold)=>{ const hx=sx+Math.cos(a)*52, hy=-40+Math.sin(a)*52;
     limb(c,sx,-40,hx,hy,16,"#f2c6a2",OL); limb(c,sx+Math.cos(a)*30,-40+Math.sin(a)*30,sx+Math.cos(a)*42,-40+Math.sin(a)*42,19,"#ffd23f","#8a5a00");
     c.fillStyle="#f2c6a2"; c.strokeStyle=OL; c.lineWidth=2.5; c.beginPath(); c.arc(hx,hy,9,0,7); c.fill(); c.stroke(); return [hx,hy]; };
   arm(-34,aW);
   const [hx,hy]=arm(34,aS);
   // 權杖
-  const sa=-Math.PI/2-.35*ease(g.conj)*(g.wave?0:1), bx=hx-Math.cos(sa)*46, by=hy-Math.sin(sa)*46, tx=hx+Math.cos(sa)*88, ty=hy+Math.sin(sa)*88;
+  const sa=-Math.PI/2+0.55, bx=hx-Math.cos(sa)*46, by=hy-Math.sin(sa)*46, tx=hx+Math.cos(sa)*88, ty=hy+Math.sin(sa)*88;  // 權杖向外斜，不橫過臉
   limb(c,bx,by,tx,ty,7,"#ffd23f","#8a5a00");
   const pulse=1+.15*Math.sin(T*12), orbR=(11+g.conj*9+(g.wave?0:0))*pulse;
   const og=c.createRadialGradient(tx,ty,2,tx,ty,orbR*3.2); og.addColorStop(0,"rgba(255,255,255,.95)"); og.addColorStop(.35,"rgba(255,230,120,.6)"); og.addColorStop(1,"rgba(255,230,120,0)");
@@ -1714,17 +1742,42 @@ function drawGod(c){
   c.fillStyle="#fff7c2"; c.strokeStyle="#c27a00"; c.lineWidth=3; c.beginPath(); c.arc(tx,ty,orbR,0,7); c.fill(); c.stroke();
   // 肩甲（金）
   for(const sx of [-34,34]){ c.fillStyle="#ffd23f"; c.strokeStyle="#8a5a00"; c.lineWidth=3; c.beginPath(); c.arc(sx,-42,16,0,7); c.fill(); c.stroke(); c.fillStyle="rgba(255,255,255,.7)"; c.beginPath(); c.ellipse(sx-4,-48,6,3,-.5,0,7); c.fill(); }
-  // ---- 頭（兄弟二號的臉）＋ 光環 ----
-  c.save(); c.translate(0,-44); drawHead(c,IMG.god,86,Math.sin(T*2)*.05+g.desc*.08); c.restore();
-  const hy2=-148, hg=c.createRadialGradient(0,hy2,6,0,hy2,60); hg.addColorStop(0,"rgba(255,246,170,.8)"); hg.addColorStop(1,"rgba(255,246,170,0)"); c.fillStyle=hg; c.beginPath(); c.arc(0,hy2,60,0,7); c.fill();
-  c.lineWidth=8; c.strokeStyle="#c98f0a"; c.beginPath(); c.ellipse(0,hy2,38,11,0,0,7); c.stroke();
-  c.lineWidth=4.5; c.strokeStyle="#ffe45c"; c.beginPath(); c.ellipse(0,hy2,38,11,0,0,7); c.stroke();
-  c.lineWidth=1.8; c.strokeStyle="#fff"; c.beginPath(); c.ellipse(-4,hy2-1,36,9.5,0,3.6,5.4); c.stroke();
-  // 繞身閃光
+  // ---- 頭與光環（光環在頭髮上方；頭最後畫，不被肩甲／權杖擋住）----
+  drawGodHeadLocal(c,g);
+  // 繞身閃光：避開臉部區域
   c.fillStyle="#fff"; c.strokeStyle="rgba(190,130,20,.8)"; c.lineWidth=2;
-  for(let i=0;i<8;i++){ const a=T*1.3+i*Math.PI/4, rx=125+(i%3)*26, ry=70+(i%2)*40; star(c,Math.cos(a)*rx,-40+Math.sin(a)*ry,6+3*Math.sin(T*6+i),a); c.fill(); c.stroke(); }
+  const faceR=GOD_HH*0.62, faceCy=GOD_CHIN-GOD_HH*0.52;
+  for(let i=0;i<8;i++){
+    const a=T*1.3+i*Math.PI/4, rx=130+(i%3)*26, ry=80+(i%2)*40;
+    const sx=Math.cos(a)*rx, sy=-40+Math.sin(a)*ry;
+    if(Math.hypot(sx, sy-faceCy)<faceR+10) continue;
+    star(c,sx,sy,6+3*Math.sin(T*6+i),a); c.fill(); c.stroke();
+  }
   c.restore();
   ch.orb={x:g.x+tx*g.gs,y:g.y+ty*g.gs};
+}
+const GOD_HH=126, GOD_CHIN=-48;  // 整張臉（含頭髮）的顯示高度；下巴錨點
+function drawGodHeadLocal(c,g){
+  const T=g.T, hh=GOD_HH, chin=GOD_CHIN;
+  const hairTop=chin-hh;
+  // 光環在髮頂上方，不壓到頭髮或臉
+  const hy2=hairTop-18;
+  const hg=c.createRadialGradient(0,hy2,6,0,hy2,52); hg.addColorStop(0,"rgba(255,246,170,.75)"); hg.addColorStop(1,"rgba(255,246,170,0)"); c.fillStyle=hg; c.beginPath(); c.arc(0,hy2,52,0,7); c.fill();
+  c.lineWidth=8; c.strokeStyle="#c98f0a"; c.beginPath(); c.ellipse(0,hy2,36,10,0,0,7); c.stroke();
+  c.lineWidth=4.5; c.strokeStyle="#ffe45c"; c.beginPath(); c.ellipse(0,hy2,36,10,0,0,7); c.stroke();
+  c.lineWidth=1.8; c.strokeStyle="#fff"; c.beginPath(); c.ellipse(-4,hy2-1,34,8.5,0,3.6,5.4); c.stroke();
+  c.save(); c.translate(0,chin); drawHead(c,IMG.god,hh,Math.sin(T*2)*.04+g.desc*.06); c.restore();
+}
+function godFaceZone(){
+  const ch=G.chest; if(!ch||!ch.god) return null;
+  const g=godGeom(ch); if(!g.visible||g.alpha<=0) return null;
+  return {x:g.x, y:g.y+(GOD_CHIN-GOD_HH*0.52)*g.gs, r:GOD_HH*0.58*g.gs, g};
+}
+function drawGodFaceTop(c){
+  const z=godFaceZone(); if(!z) return;
+  c.save(); c.translate(z.g.x,z.g.y); c.scale(z.g.gs,z.g.gs); c.globalAlpha=z.g.alpha;
+  drawGodHeadLocal(c,z.g);
+  c.restore();
 }
 function godFlash(c){
   if(!c.god) return 0; let f=0;
@@ -1811,6 +1864,7 @@ function render(){
     drawGodLight(c); if(ch.god) drawBf(c,0);
     drawChest(c,t); drawGod(c); if(ch.god) drawBf(c,1);
     drawFx(c); if(ch.god) drawSparks(c);
+    if(ch.god) drawGodFaceTop(c);  // 整張臉永遠在蝴蝶／特效之上
     const fl=godFlash(ch); if(fl>0){ c.globalAlpha=fl; c.fillStyle="#fff8d6"; c.fillRect(-30,-30,W+60,H+60); c.globalAlpha=1; }
     c.restore(); return;
   }
@@ -1835,7 +1889,7 @@ function render(){
   for(const d of G.dbs){ c.fillStyle="rgba(60,50,20,.2)"; c.beginPath(); c.ellipse(d.x,gy+14,18,5,0,0,7); c.fill(); drawDumbbell(c,d.x,gy-d.y,d.rot,15); }
   drawFx(c);
   if(G.bub){ const m=G.mon, b=G.bub; const k=Math.min(1,(b.max-b.t)/.12); c.save(); c.translate(0,(1-k)*8); c.globalAlpha=Math.min(1,b.t/.2)*k;
-    bubble(c,m.x+m.facing*80,gy-CONFIG.MONSTER_H*.9,b.text,22,-m.facing*34,true); c.restore(); }
+    const broOn=G.bros&&G.bros.length; bubble(c, broOn?m.x:m.x+m.facing*80, gy-CONFIG.MONSTER_H*(broOn?1.12:.9), b.text,22, broOn?0:-m.facing*34,true); c.restore(); }
   if(G.ult&&(G.ult.active||(G.ult.bombs&&G.ult.bombs.length))) drawUlt(c,t);
   c.restore();
 }
