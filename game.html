@@ -176,6 +176,8 @@
   #verdict.lose{display:block;color:#3b82f6;text-shadow:0 5px 0 #bfe0ff,0 9px 0 #2b3a67}
   #groupCard .v{font-size:26px;font-weight:900;margin-top:6px}
   #groupCard .v.win{color:#ff3d7f}#groupCard .v.lose{color:#3b82f6}
+  #groupCard .s{display:none;font-size:18px;font-weight:900;color:#5a3a6e;margin-top:8px;line-height:1.35}
+  #groupCard .s.on{display:block}
   #groupCard .n{font-size:15px;font-weight:700;color:#6b7280;margin-top:4px}
   @keyframes pop{from{transform:scale(.2) rotate(-8deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
   #chestBottom{display:flex;flex-direction:column;align-items:center}
@@ -255,7 +257,7 @@
       <div id="chestTop">
         <div id="verdict"></div>
         <div id="chestMsg">點一下寶箱，打開它！</div>
-        <div id="groupCard"><div class="t">你被分到：</div><div class="g" id="groupName">第 ? 組</div><div class="v" id="cardVerdict"></div><div class="n" id="groupNote"></div></div>
+        <div id="groupCard"><div class="t">你被分到：</div><div class="g" id="groupName">第 ? 組</div><div class="v" id="cardVerdict"></div><div class="n" id="groupNote"></div><div class="s" id="shotTip">📸 請截圖此畫面<br>以免忘記分組組別</div></div>
       </div>
       <div id="chestBottom"><button class="btn big" id="againBtn" style="display:none">再玩一次</button></div>
     </div>
@@ -853,6 +855,7 @@ function showResult(){
   $(".t",$("#groupCard")).textContent=g.found?CONFIG.REVEAL_TITLE:"咦？";
   $("#verdict").className=""; const cv_=$("#cardVerdict"); cv_.className="v "+(c.win?"win":"lose"); cv_.textContent=c.win?CONFIG.WIN_LINE:CONFIG.LOSE_LINE;
   $("#groupNote").textContent=g.found?(g.placeholder?"（測試用，正式組別稍後公布）":""):CONFIG.NO_GROUP_MSG;
+  $("#shotTip").classList.toggle("on",!!g.found);
   $("#groupCard").classList.add("show"); $("#againBtn").style.display="inline-block";
   fxConfetti(c.win?90:50);
 }
