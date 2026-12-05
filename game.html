@@ -326,7 +326,6 @@ const CONFIG = {
   /* ---- 三兄弟：頭像圖（去背 PNG）與穿搭 ---- */
   BROS: [
     { HEAD_IMG: "assets/brother-1-head.png", HEAD_H: 64, HEAD_DY: 6, style: "black"  },
-    { HEAD_IMG: "assets/brother-2-head.png", HEAD_H: 64, HEAD_DY: 6, style: "navy"   },
     { HEAD_IMG: "assets/brother-3-head.png", HEAD_H: 64, HEAD_DY: 6, style: "gold"   },
   ],
   MONSTER_IMG: "assets/monster.png", MONSTER_H: 210,
@@ -347,6 +346,11 @@ const CONFIG = {
   ULT_DUR: 3.6,                        // 飛碟轟炸演出秒數
   ULT_HP_FRAC: 1/3,                    // 轟炸後怪物血量改為原本 max 的 1/3（取較小值，至少 1，不會直接打死）
   UFO_HEAD_IMG: "assets/ufo-girl-head.png",
+  /* ---- 天神（原三兄弟第二位，現在是男性天神）：結局時從天而降、滿天蝴蝶、變出寶箱 ---- */
+  GOD_HEAD_IMG: "assets/brother-2-head.png",
+  GOD_REVEAL: 2.9,        // 天神出現後第幾秒變出寶箱
+  GOD_LEAVE: 4.8,         // 第幾秒開始飛走
+  GOD_BUTTERFLIES: 110,   // 蝴蝶數量（手機可調小）
   FONT: '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif',
 };
 
@@ -414,6 +418,7 @@ const IMG = {
   monster:  loadImg(CONFIG.MONSTER_IMG),
   bros: CONFIG.BROS.map(b=>loadImg(b.HEAD_IMG)),
   ufoGirl: loadImg(CONFIG.UFO_HEAD_IMG),
+  god: loadImg(CONFIG.GOD_HEAD_IMG),
 };
 let monFlash=null;   // 怪物變白閃光版本
 function getMonFlash(){
@@ -535,6 +540,8 @@ function sfx(kind){
       case "ult":    tone(880,440,.16,"square",.12); tone(440,880,.16,"square",.12,.16); tone(660,330,.22,"sawtooth",.1,.32); noise(.12,.1,.2); break;
       case "ultReady": tone(980,980,.1,"square",.13); tone(740,980,.12,"square",.13,.12); tone(980,740,.16,"sawtooth",.14,.24); noise(.08,.08,.08); break;
       case "boom":   noise(.28,.32); tone(140,40,.4,"sine",.28); tone(90,30,.5,"triangle",.18); tone(50,20,.35,"sine",.14,.08); break;
+      case "god":    [79,84,88,91,96].forEach((n,i)=>tone(midi(n),midi(n),.45,"sine",.08,i*.16)); noise(.5,.04,.1); break;
+      case "magic":  [72,76,79,84,88,91,96].forEach((n,i)=>tone(midi(n),midi(n),.25,"triangle",.1,i*.05)); noise(.3,.08); tone(200,800,.3,"sine",.1); break;
       case "win": case "lose": case "chest": jingle(kind); break;
       default:       tone(300,200,.1,"sine",.1);
     }
@@ -827,7 +834,9 @@ function toChest(win){
   const vd=$("#verdict"); vd.className=win?"win":"lose"; vd.textContent=win?CONFIG.WIN_LINE:CONFIG.LOSE_LINE;
   $("#chestMsg").style.display="block"; $("#chestMsg").textContent="點一下寶箱，打開它！";
   $("#groupCard").classList.remove("show"); $("#againBtn").style.display="none";
-  setMode("chest"); if(!G.endWhy) jingle(win?"win":"lose"); else stopBgm();
+  const useGod=!Q.get("nogod"), cc=G.chest; cc.god=useGod; cc.godT=0; cc.revealed=!useGod; cc.popT=useGod?0:1; cc.tapShown=false; cc.msgShown=false; G.bf=[]; G.gsp=[];
+  $("#verdict").style.visibility=useGod?"hidden":"visible"; $("#chestMsg").style.visibility=useGod?"hidden":"visible";
+  setMode("chest"); if(useGod) sfx("god"); if(!G.endWhy) jingle(win?"win":"lose"); else stopBgm();
 }
 function openChest(){
   const c=G.chest; if(c.state!=="closed"||c.drop<0.9) return;
@@ -984,9 +993,9 @@ function callBackup(){
   const bk=G.bk; if(G.mode!=="play"||bk.cd>0||bk.active) return;
   bk.active=true; bk.t=0; bk.cd=CONFIG.BACKUP_COOLDOWN; sfx("call");
   const m=G.mon, side=(m.x>W/2)?-1:1;      // 站在怪物靠畫面中間的那一側
-  G.bros=[0,1,2].map(i=>({i,side,x:side<0?-50-i*46:W+50+i*46,state:"run",t:0,fightT:0,swing:-1,nextSwing:.15+i*.23,hitDone:true,walkT:rnd(0,3),face:-side,lane:[16,-10,4][i]}));
-  banner("三兄弟來啦！",1900); G.slow=1.1; G.shake=.35;
-  const cries=["是沒看過 8+9 膩","打到你臉歪掉","看你還敢不敢"]; G.bros.forEach((b,i)=>{ b.say={text:cries[i],t:2.2,d:.05+i*.3}; });
+  G.bros=[0,1].map(i=>({i,side,x:side<0?-50-i*46:W+50+i*46,state:"run",t:0,fightT:0,swing:-1,nextSwing:.15+i*.27,hitDone:true,walkT:rnd(0,3),face:-side,lane:[16,-6][i],said2:false}));
+  banner("兄弟來啦！",1900); G.slow=1.1; G.shake=.35;
+  const cries=["是沒看過 8+9 膩","看你還敢不敢"]; G.bros.forEach((b,i)=>{ b.say={text:cries[i],t:2.2,d:.05+i*.3}; }); // 第三句「打到你臉歪掉」由兄弟 1 在開打後說
   say("怎麼來這麼多人！？",1.6,true);
 }
 function fireUlt(){
@@ -1117,6 +1126,7 @@ function updateBros(dt){
       if(Math.abs(d)<5){ b.state="fight"; b.fightT=0; }
     } else if(b.state==="fight"){
       b.fightT+=dt; b.face=sign(m.x-b.x);
+      if(b.i===0&&!b.said2&&b.fightT>2.4&&!b.say){ b.said2=true; b.say={text:"打到你臉歪掉",t:2.0,d:0}; sfx("squeak"); }
       const d=tx-b.x; b.x+=sign(d)*Math.min(Math.abs(d),220*dt);
       b.nextSwing-=dt;
       if(b.swing<0&&b.nextSwing<=0&&m.hp>0){ b.swing=0; b.hitDone=false; sfx("stick"); }
@@ -1218,8 +1228,8 @@ function update(dt){
     updateBros(dt); updateDbs(dt);
   }
   if(G.mode==="chest"){
-    const c=G.chest; c.t+=dt;
-    if(c.drop<1){ c.drop=Math.min(1,c.drop+dt/0.7); if(c.drop>=1) $("#chestTap").classList.add("show"); }
+    const c=G.chest; c.t+=dt; updateGod(dt);
+    if(c.drop<1&&!(c.god&&!c.revealed)){ c.drop=Math.min(1,c.drop+dt/0.7); if(c.drop>=1) $("#chestTap").classList.add("show"); }
     if(c.state==="fake"){ // 假動作：蓋子掀一條縫 → 啪地關上 → 抖一抖 → 再點一次
       const t=c.t; c.p= t<.3?.3*Math.sin(t/.3*Math.PI/2): t<.4?.3*(1-(t-.3)/.1):0;
       if(t>=.4&&!c.slam){ c.slam=true; G.shake=.25; sfx("hit"); fxBurst(chestCx(),gy-70,8,["#fff","#ffd23f"]); }
@@ -1227,7 +1237,7 @@ function update(dt){
     }
     if(c.state==="opening"){ c.p=Math.min(1,c.t/0.9); if(c.t>0.55&&!c.burst){ c.burst=true; fxBurst(chestCx(),gy-130-60,30,["#ffd23f","#fff","#ff8fab","#6ad1ff"]); } if(c.t>1.15) showResult(); }
     if(c.state==="open"&&Math.random()<.2) fxConfetti(1);
-    if(DEBUG==="open"&&c.state==="closed"&&c.drop>=1&&!c.autoTried){ c.autoTried=1; setTimeout(()=>{ openChest(); setTimeout(openChest,1500); },200); }
+    if(DEBUG==="open"&&c.state==="closed"&&c.drop>=1&&(!c.god||c.popT>.5)&&!c.autoTried){ c.autoTried=1; setTimeout(()=>{ openChest(); setTimeout(openChest,1500); },200); }
   }
 }
 
@@ -1444,7 +1454,7 @@ function drawBro(c,b,t){
   }
   c.restore();
   c.restore();
-  if(b.say&&!(b.say.d>0)) bubble(c,b.x,gy+b.lane-148,b.say.text,17,0,false);
+  if(b.say&&!(b.say.d>0)) bubble(c,b.x,gy+b.lane-148-(b.i===1?36:0),b.say.text,17,0,false);
 }
 
 /* =====================================================================
@@ -1537,10 +1547,197 @@ function drawFx(c){
   }
 }
 
+/* =====================================================================
+ *  天神（原三兄弟第二位）＋ 滿天蝴蝶 ＋ 變出寶箱
+ *  時間軸（GOD_REVEAL=2.9, GOD_LEAVE=4.8）：
+ *   0.0 金光一閃，蝴蝶開始湧現（1.3 秒內佈滿全螢幕）
+ *   0.25–2.0 天神拍動翅膀、從天而降（灑星光）
+ *   2.0–2.9 舉起權杖施法（地上魔法陣、星光飛向寶箱位置）
+ *   2.9 魔法爆發 → 寶箱「砰」地彈出（接著才顯示判定文字、可點寶箱）
+ *   2.9–4.8 天神揮手；4.8–5.9 飛回天上；蝴蝶 4.8–7.8 逐漸飛散
+ * ===================================================================== */
+const BF_COLORS=[["#ff5fa2","#ffd1e6"],["#ff9f1c","#ffe3a3"],["#ffd23f","#fff6bf"],["#2ec4b6","#c9fff0"],["#4d9de0","#cfe8ff"],["#9b5de5","#e6d4ff"],["#ff595e","#ffd0d1"],["#8ac926","#e4ffb8"]];
+let BF_SPR=null;
+function makeBfSprites(){
+  BF_SPR=BF_COLORS.map(([a,b])=>{
+    const cv=document.createElement("canvas"); cv.width=96; cv.height=84; const g=cv.getContext("2d");
+    g.translate(48,44); g.lineJoin="round"; g.lineWidth=3; g.strokeStyle="#3a2a4a";
+    const wing=sx=>{ g.save(); g.scale(sx,1);
+      g.fillStyle=a; g.beginPath(); g.moveTo(3,-4); g.bezierCurveTo(10,-40,44,-44,44,-22); g.bezierCurveTo(44,-6,22,6,3,2); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(3,2); g.bezierCurveTo(30,4,38,26,26,34); g.bezierCurveTo(14,40,5,22,3,6); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle=b; g.beginPath(); g.ellipse(26,-20,8,6,-.5,0,7); g.fill(); g.beginPath(); g.ellipse(20,22,5,4,0,0,7); g.fill();
+      g.restore(); };
+    wing(1); wing(-1);
+    g.fillStyle="#3a2a4a"; g.beginPath(); g.ellipse(0,0,4,16,0,0,7); g.fill();
+    g.lineWidth=2; g.beginPath(); g.moveTo(-1,-14); g.quadraticCurveTo(-8,-30,-14,-32); g.moveTo(1,-14); g.quadraticCurveTo(8,-30,14,-32); g.stroke();
+    return cv;
+  });
+}
+function newBf(T,x,y,burst){
+  const k=landscape?.72:1, z=Math.random()<.35?1:0;
+  return {x:x!==undefined?x:rnd(-20,W+20), y:y!==undefined?y:rnd(-20,H+20), vx:rnd(-38,38), vy:burst?rnd(-110,-30):rnd(-50,14),
+    ph:rnd(0,6.28), wf:rnd(1.2,2.4), fl:rnd(0,6.28), fs:rnd(11,18), size:rnd(26,50)*k*(z?1.3:1), c:(Math.random()*BF_COLORS.length)|0,
+    z, born:T, fadeAt:CONFIG.GOD_LEAVE+rnd(.2,3), ang:-1.57};
+}
+function updateGod(dt){
+  const c=G.chest; if(!c||!c.god) return;
+  c.godT+=dt; const T=c.godT, R=CONFIG.GOD_REVEAL, LV=CONFIG.GOD_LEAVE;
+  if(!BF_SPR) makeBfSprites();
+  const want=Math.floor(CONFIG.GOD_BUTTERFLIES*clamp((T-.25)/1.1,0,1));
+  if(T<LV){ while(G.bf.length<want) G.bf.push(newBf(T)); }
+  if(T>=R&&!c.bfBurst){ c.bfBurst=true; for(let i=0;i<22;i++) G.bf.push(newBf(T,chestCx()+rnd(-30,30),gy-60+rnd(-20,20),true)); }
+  for(const b of G.bf){
+    const vx=b.vx+Math.cos(T*b.wf+b.ph)*30, vy=b.vy+Math.sin(T*b.wf*1.3+b.ph)*36;
+    b.x+=vx*dt; b.y+=vy*dt; b.fl+=dt*b.fs;
+    let d=Math.atan2(vy,vx)-b.ang; d=Math.atan2(Math.sin(d),Math.cos(d)); b.ang+=d*Math.min(1,dt*5);
+    if(b.x<-50) b.x=W+50; else if(b.x>W+50) b.x=-50; if(b.y<-50) b.y=H+50; else if(b.y>H+50) b.y=-50;
+  }
+  G.bf=G.bf.filter(b=>T-b.fadeAt<1);
+  // 星光
+  const g=godGeom(c), sp=G.gsp;
+  if(sp.length<150){
+    const cols=["#fff","#ffd23f","#ffe9a0","#ffc2e0"];
+    if(g.visible&&g.desc>.02) for(let i=0;i<Math.round(dt*70);i++) sp.push({x:g.x+rnd(-70,70)*g.gs*1.6,y:g.y+rnd(-120,40)*g.gs,vx:rnd(-20,20),vy:rnd(30,90),life:rnd(.6,1.1),max:1.1,size:rnd(5,10),col:cols[i%4],rot:rnd(0,6)});
+    if(T>2.0&&T<R&&c.orb){ const tx=chestCx(), ty=gyChest-60;
+      for(let i=0;i<Math.round(dt*80);i++){ const a=rnd(0,6.28), s=rnd(30,70); sp.push({x:c.orb.x+Math.cos(a)*10,y:c.orb.y+Math.sin(a)*10,vx:(tx-c.orb.x)*1.7+Math.cos(a)*s,vy:(ty-c.orb.y)*1.7+Math.sin(a)*s,life:.55,max:.55,size:rnd(5,9),col:cols[i%4],rot:rnd(0,6)}); } }
+    if(T>=R&&T<LV&&g.visible&&Math.random()<dt*22) sp.push({x:g.x+rnd(-110,110)*g.gs,y:g.y+rnd(-100,0)*g.gs,vx:rnd(-10,10),vy:rnd(25,60),life:1,max:1,size:rnd(5,9),col:cols[(Math.random()*4)|0],rot:rnd(0,6)});
+  }
+  for(const s of sp){ s.life-=dt; s.x+=s.vx*dt; s.y+=s.vy*dt; s.rot+=dt*3; }
+  G.gsp=sp.filter(s=>s.life>0);
+  // 變出寶箱
+  if(T>=R&&!c.revealed){
+    c.revealed=true; c.drop=1; c.popT=0; G.shake=.18;
+    $("#verdict").style.visibility="visible";
+    sfx("magic"); fxBurst(chestCx(),gy-70,36,["#ffd23f","#fff","#ff8fab","#6ad1ff","#b794f4"]);
+  }
+  if(c.revealed&&!c.msgShown&&(T>=LV+.2||c.state!=="closed")){ c.msgShown=true; $("#chestMsg").style.visibility="visible"; }   // 提示文字等天神飛走才出現，不擋住天神
+  if(c.revealed){ c.popT+=dt; if(!c.tapShown&&c.popT>.5){ c.tapShown=true; if(c.state==="closed") $("#chestTap").classList.add("show"); } }
+}
+function godGeom(c){
+  const T=c.godT, R=CONFIG.GOD_REVEAL, LV=CONFIG.GOD_LEAVE;
+  const cs=landscape?.95:1.3, chestTop=gyChest+10-130*cs, gs=landscape?.45:.88;
+  const hover=chestTop-(landscape?14:38)-110*gs, startY=-190*gs-60;
+  const k=clamp((T-.25)/1.75,0,1), e=1-Math.pow(1-k,3);
+  let y=startY+(hover-startY)*e+Math.sin(T*3)*5*e, alpha=1;
+  if(T>LV){ const l=clamp((T-LV)/1.1,0,1); y-=l*l*(hover+320); alpha=1-l*l; }
+  return {T,gs,x:chestCx(),y,desc:1-e,conj:clamp((T-2.0)/(R-2.0),0,1),wave:T>=R,alpha,visible:T>.2&&T<LV+1.1};
+}
+function feather(c,len,w,col){
+  c.beginPath(); c.moveTo(0,0); c.bezierCurveTo(len*.25,-w*1.1,len*.8,-w*.9,len,0); c.bezierCurveTo(len*.8,w*.9,len*.25,w*1.1,0,0); c.closePath();
+  c.fillStyle=col; c.fill(); c.lineWidth=3.2; c.strokeStyle="#d9a21f"; c.stroke();
+  c.strokeStyle="rgba(226,177,60,.55)"; c.lineWidth=1.5; c.beginPath(); c.moveTo(len*.1,0); c.lineTo(len*.9,0); c.stroke();
+}
+function drawGodLight(c){   // 背景光暈 + 魔法陣（在寶箱之下）
+  const ch=G.chest; if(!ch||!ch.god) return; const T=ch.godT, R=CONFIG.GOD_REVEAL;
+  const g=godGeom(ch);
+  if(g.visible&&g.alpha>0){
+    c.save(); c.globalAlpha=g.alpha*clamp(T/.6,0,1);
+    const gr=c.createRadialGradient(g.x,g.y-30*g.gs,10,g.x,g.y-30*g.gs,260*g.gs*1.5); gr.addColorStop(0,"rgba(255,246,190,.9)"); gr.addColorStop(.5,"rgba(255,224,130,.35)"); gr.addColorStop(1,"rgba(255,224,130,0)");
+    c.fillStyle=gr; c.fillRect(0,-60,W,H+120);
+    c.translate(g.x,g.y-40*g.gs); c.rotate(T*.3); c.globalCompositeOperation="lighter";
+    for(let i=0;i<16;i++){ c.rotate(Math.PI*2/16); c.fillStyle="rgba(255,228,140,.17)"; c.beginPath(); c.moveTo(0,0); c.lineTo(-18,-Math.max(W,H)*1.1); c.lineTo(18,-Math.max(W,H)*1.1); c.fill(); }
+    c.restore();
+  }
+  // 魔法陣
+  const ra=clamp((T-1.7)/.6,0,1)*(1-clamp((T-R-.5)/.7,0,1));
+  if(ra>0){
+    const cx=chestCx(), cy=gyChest+8, rx=(landscape?105:150)*(.6+.4*ra), ry=rx*.24;
+    c.save(); c.globalAlpha=ra; c.translate(cx,cy);
+    const col=c.createLinearGradient(0,0,0,-320); col.addColorStop(0,"rgba(255,240,170,.55)"); col.addColorStop(1,"rgba(255,240,170,0)");
+    c.fillStyle=col; c.beginPath(); c.moveTo(-rx*.8,0); c.lineTo(-rx*.55,-320*(landscape?.7:1)); c.lineTo(rx*.55,-320*(landscape?.7:1)); c.lineTo(rx*.8,0); c.fill();
+    c.lineWidth=4; c.strokeStyle="#ffd23f"; c.beginPath(); c.ellipse(0,0,rx,ry,0,0,7); c.stroke();
+    c.lineWidth=2.5; c.strokeStyle="#fff"; c.beginPath(); c.ellipse(0,0,rx*.78,ry*.78,0,0,7); c.stroke();
+    c.setLineDash([10,12]); c.lineDashOffset=-T*40; c.strokeStyle="#ff9ad5"; c.lineWidth=3; c.beginPath(); c.ellipse(0,0,rx*.9,ry*.9,0,0,7); c.stroke(); c.setLineDash([]);
+    c.fillStyle="#fff7c2"; for(let i=0;i<6;i++){ const a=T*1.5+i*Math.PI/3; star(c,Math.cos(a)*rx*.88,Math.sin(a)*ry*.88,8,a); c.fill(); }
+    c.restore();
+  }
+}
+function drawBf(c,z){
+  if(!BF_SPR||!G.bf) return; const T=G.chest.godT;
+  for(const b of G.bf){
+    if(b.z!==z) continue;
+    const a=Math.min(1,(T-b.born)/.5)*(1-clamp(T-b.fadeAt,0,1)); if(a<=0) continue;
+    const k=b.size/84, sx=.28+.72*Math.abs(Math.sin(b.fl));
+    c.save(); c.globalAlpha=a; c.translate(b.x,b.y); c.rotate(b.ang+Math.PI/2); c.scale(sx*k,k); c.drawImage(BF_SPR[b.c],-48,-44); c.restore();
+  }
+}
+function drawSparks(c){
+  for(const s of G.gsp||[]){ const a=clamp(s.life/s.max,0,1); c.save(); c.globalAlpha=a; c.fillStyle=s.col; c.strokeStyle="rgba(190,130,20,.7)"; c.lineWidth=1.5; star(c,s.x,s.y,s.size*(.4+a*.8),s.rot); c.fill(); c.stroke(); c.restore(); }
+}
+function drawGod(c){
+  const ch=G.chest; if(!ch||!ch.god) return; const g=godGeom(ch); if(!g.visible||g.alpha<=0) return;
+  const T=g.T, flap=Math.sin(T*(g.desc>.05?7:3.8)), ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+  c.save(); c.translate(g.x,g.y); c.scale(g.gs,g.gs); c.globalAlpha=g.alpha; c.lineJoin="round";
+  const OL="#6b4a12";
+  // ---- 翅膀（大片羽毛，白＋金邊，拍動）----
+  const wing=side=>{
+    c.save(); c.translate(side*20,-38); c.scale(side,1);
+    const wg=c.createRadialGradient(95,-60,10,95,-60,170); wg.addColorStop(0,"rgba(255,244,180,.55)"); wg.addColorStop(1,"rgba(255,244,180,0)"); c.fillStyle=wg; c.fillRect(-20,-260,300,330);
+    const layers=[{n:8,len:196,w:19,a0:-1.28,a1:.62,col:"#ffeeb0",off:.1},{n:9,len:168,w:21,a0:-1.2,a1:.5,col:"#ffffff",off:0},{n:7,len:96,w:18,a0:-1.0,a1:.4,col:"#fffdf2",off:-.05}];
+    for(const L of layers) for(let i=0;i<L.n;i++){ const f=i/(L.n-1); let a=L.a0+(L.a1-L.a0)*f+L.off; a-=flap*(.3*(1-f*.5)+.05); c.save(); c.rotate(a); feather(c,L.len*(1-.32*f),L.w*(1-.2*f),L.col); c.restore(); }
+    c.restore();
+  };
+  wing(-1); wing(1);
+  // ---- 披風（皇家紫＋金邊，隨風飄動）----
+  const up=g.desc, hem=100-up*52, sw=y=>Math.sin(T*3.2+y*.05)*9;
+  const cg=c.createLinearGradient(0,-46,0,hem); cg.addColorStop(0,"#9a6cf0"); cg.addColorStop(1,"#4b2a9c");
+  c.beginPath(); c.moveTo(-30,-46); c.bezierCurveTo(-64+sw(0),-6,-74+sw(60),56,-56+sw(100),hem); c.quadraticCurveTo(0,hem+16+Math.sin(T*4)*6,56-sw(100),hem); c.bezierCurveTo(74-sw(60),56,64-sw(0),-6,30,-46); c.closePath();
+  c.fillStyle=cg; c.fill(); c.lineWidth=3.5; c.strokeStyle="#3b1f77"; c.stroke();
+  c.beginPath(); c.moveTo(-56+sw(100),hem); c.quadraticCurveTo(0,hem+16+Math.sin(T*4)*6,56-sw(100),hem); c.lineWidth=5; c.strokeStyle="#ffd23f"; c.stroke();
+  // ---- 白袍下擺 ----
+  c.beginPath(); c.moveTo(-28,14); c.lineTo(28,14); c.lineTo(40+sw(90)*.4,hem-10); c.quadraticCurveTo(0,hem+4+Math.sin(T*4+1)*4,-40+sw(90)*.4,hem-10); c.closePath();
+  c.fillStyle="#fffdf5"; c.fill(); c.lineWidth=3; c.strokeStyle=OL; c.stroke();
+  c.strokeStyle="rgba(201,166,75,.5)"; c.lineWidth=2; for(const x of [-12,0,12]){ c.beginPath(); c.moveTo(x*.6,24); c.lineTo(x*1.25,hem-8); c.stroke(); }
+  c.beginPath(); c.moveTo(-40+sw(90)*.4,hem-10); c.quadraticCurveTo(0,hem+4+Math.sin(T*4+1)*4,40+sw(90)*.4,hem-10); c.lineWidth=5; c.strokeStyle="#ffd23f"; c.stroke();
+  // 涼鞋
+  c.fillStyle="#ffd23f"; c.strokeStyle=OL; c.lineWidth=2.5; for(const x of [-15,15]){ c.beginPath(); c.ellipse(x,hem+2,11,6,0,0,7); c.fill(); c.stroke(); }
+  // ---- 上身（寬肩、男性）----
+  rr(c,-33,-52,66,76,16); c.fillStyle="#fffaf0"; c.fill(); c.lineWidth=3.5; c.strokeStyle=OL; c.stroke();
+  limb(c,-24,-44,24,14,10,"#8a5be0","#4b2b8f");   // 斜背紫帶
+  c.fillStyle="#ffd23f"; c.strokeStyle="#8a5a00"; c.lineWidth=2.5; c.beginPath(); c.arc(0,-20,10,0,7); c.fill(); c.stroke(); c.fillStyle="#fff7c2"; star(c,0,-20,7,T); c.fill();
+  c.fillStyle="#ffd23f"; c.strokeStyle="#8a5a00"; c.lineWidth=3; rr(c,-34,14,68,11,4); c.fill(); c.stroke();
+  c.fillStyle="#ff4d6d"; c.beginPath(); c.arc(0,19.5,6,0,7); c.fill(); c.stroke();
+  // ---- 手臂（肌肉男）----
+  const aS=g.wave?-1.1+Math.sin(T*2)*.06:.95+(-1.1-.95)*ease(g.conj);
+  const aW=g.wave?4.39+Math.sin(T*9)*.4:2.19+(4.39-2.19)*ease(g.conj);
+  const arm=(sx,a,gold)=>{ const hx=sx+Math.cos(a)*52, hy=-40+Math.sin(a)*52;
+    limb(c,sx,-40,hx,hy,16,"#f2c6a2",OL); limb(c,sx+Math.cos(a)*30,-40+Math.sin(a)*30,sx+Math.cos(a)*42,-40+Math.sin(a)*42,19,"#ffd23f","#8a5a00");
+    c.fillStyle="#f2c6a2"; c.strokeStyle=OL; c.lineWidth=2.5; c.beginPath(); c.arc(hx,hy,9,0,7); c.fill(); c.stroke(); return [hx,hy]; };
+  arm(-34,aW);
+  const [hx,hy]=arm(34,aS);
+  // 權杖
+  const sa=-Math.PI/2-.35*ease(g.conj)*(g.wave?0:1), bx=hx-Math.cos(sa)*46, by=hy-Math.sin(sa)*46, tx=hx+Math.cos(sa)*88, ty=hy+Math.sin(sa)*88;
+  limb(c,bx,by,tx,ty,7,"#ffd23f","#8a5a00");
+  const pulse=1+.15*Math.sin(T*12), orbR=(11+g.conj*9+(g.wave?0:0))*pulse;
+  const og=c.createRadialGradient(tx,ty,2,tx,ty,orbR*3.2); og.addColorStop(0,"rgba(255,255,255,.95)"); og.addColorStop(.35,"rgba(255,230,120,.6)"); og.addColorStop(1,"rgba(255,230,120,0)");
+  c.fillStyle=og; c.beginPath(); c.arc(tx,ty,orbR*3.2,0,7); c.fill();
+  c.fillStyle="#fff7c2"; c.strokeStyle="#c27a00"; c.lineWidth=3; c.beginPath(); c.arc(tx,ty,orbR,0,7); c.fill(); c.stroke();
+  // 肩甲（金）
+  for(const sx of [-34,34]){ c.fillStyle="#ffd23f"; c.strokeStyle="#8a5a00"; c.lineWidth=3; c.beginPath(); c.arc(sx,-42,16,0,7); c.fill(); c.stroke(); c.fillStyle="rgba(255,255,255,.7)"; c.beginPath(); c.ellipse(sx-4,-48,6,3,-.5,0,7); c.fill(); }
+  // ---- 頭（兄弟二號的臉）＋ 光環 ----
+  c.save(); c.translate(0,-44); drawHead(c,IMG.god,86,Math.sin(T*2)*.05+g.desc*.08); c.restore();
+  const hy2=-148, hg=c.createRadialGradient(0,hy2,6,0,hy2,60); hg.addColorStop(0,"rgba(255,246,170,.8)"); hg.addColorStop(1,"rgba(255,246,170,0)"); c.fillStyle=hg; c.beginPath(); c.arc(0,hy2,60,0,7); c.fill();
+  c.lineWidth=8; c.strokeStyle="#c98f0a"; c.beginPath(); c.ellipse(0,hy2,38,11,0,0,7); c.stroke();
+  c.lineWidth=4.5; c.strokeStyle="#ffe45c"; c.beginPath(); c.ellipse(0,hy2,38,11,0,0,7); c.stroke();
+  c.lineWidth=1.8; c.strokeStyle="#fff"; c.beginPath(); c.ellipse(-4,hy2-1,36,9.5,0,3.6,5.4); c.stroke();
+  // 繞身閃光
+  c.fillStyle="#fff"; c.strokeStyle="rgba(190,130,20,.8)"; c.lineWidth=2;
+  for(let i=0;i<8;i++){ const a=T*1.3+i*Math.PI/4, rx=125+(i%3)*26, ry=70+(i%2)*40; star(c,Math.cos(a)*rx,-40+Math.sin(a)*ry,6+3*Math.sin(T*6+i),a); c.fill(); c.stroke(); }
+  c.restore();
+  ch.orb={x:g.x+tx*g.gs,y:g.y+ty*g.gs};
+}
+function godFlash(c){
+  if(!c.god) return 0; let f=0;
+  if(c.godT<.45) f=.8*(1-c.godT/.45);
+  if(c.revealed&&c.popT<.4) f=Math.max(f,.75*(1-c.popT/.4));
+  return f;
+}
+
 /* ---------- 寶箱 ---------- */
 function chestCx(){ return landscape?W*0.72:W/2; }
 function drawChest(c,t){
-  const ch=G.chest, cx=chestCx(), s=landscape?.95:1.3;
+  const ch=G.chest, cx=chestCx(); let s=landscape?.95:1.3;
+  if(ch.god){ if(!ch.revealed) return; const k=clamp(ch.popT/.5,0,1), q=k-1; s*=1+2.70158*q*q*q+1.70158*q*q; if(s<.02) return; }  // 天神變出寶箱：彈出
   const drop=ch.drop, y0=gy+10-(1-Math.pow(drop,1.0))*(gy+200) + (drop>=1?0:0);
   const bounce=drop>=1?Math.abs(Math.sin(Math.min(ch.t*4,3)))*0:0;
   const p=ch.p, WIN=ch.win!==false;
@@ -1609,13 +1806,20 @@ function render(){
   c.save();
   if(G.shake>0){ c.translate(rnd(-1,1)*G.shake*14,rnd(-1,1)*G.shake*10); }
   drawBackground(t);
-  if(G.mode==="chest"){ drawChest(c,t); drawFx(c); c.restore(); return; }
+  if(G.mode==="chest"){
+    const ch=G.chest;
+    drawGodLight(c); if(ch.god) drawBf(c,0);
+    drawChest(c,t); drawGod(c); if(ch.god) drawBf(c,1);
+    drawFx(c); if(ch.god) drawSparks(c);
+    const fl=godFlash(ch); if(fl>0){ c.globalAlpha=fl; c.fillStyle="#fff8d6"; c.fillRect(-30,-30,W+60,H+60); c.globalAlpha=1; }
+    c.restore(); return;
+  }
   if(G.mode==="title"||G.mode==="name"){
     // 開始畫面：主角、三兄弟、怪物排排站
     const h=G.hero, m=G.mon;
     h.x=W*(landscape?0.1:0.2); h.facing=1; h.moving=false; m.x=W*(landscape?0.86:0.78); m.facing=-1; m.state="idle";
     shadow(c,m.x,60,0); drawMonster(c,m,t);
-    const bs=[0,1,2].map(i=>({i,x:(landscape?W*0.19:W*0.38)+i*52,face:1,lane:[16,-10,4][i],state:"fight",swing:-1,walkT:t,side:-1}));
+    const bs=[0,1].map(i=>({i,x:(landscape?W*0.19:W*0.38)+i*52,face:1,lane:[16,-6][i],state:"fight",swing:-1,walkT:t,side:-1}));
     for(const b of bs){ shadow(c,b.x,24,0); drawBro(c,b,t); }
     shadow(c,h.x,34,0); drawHero(c,h,t);
     drawFx(c); c.restore(); return;
