@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#bfe8ff">
 <title>勇者大亂鬥</title>
 <link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#bfe8ff;
     font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sans-serif;
@@ -115,7 +117,10 @@
   #ovChest{justify-content:space-between;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 4vh)}
   #ovName h2.nm{margin:2vh 0 0;font-size:44px;font-weight:900;color:#ff6a1a;-webkit-text-stroke:3px #fff;paint-order:stroke fill;text-shadow:0 4px 0 #ffd23f,0 7px 0 #2b3a67}
   #ovName{background:rgba(233,248,255,.88);z-index:6}
-  #ovName input{pointer-events:auto;margin-top:10px;width:min(86%,420px);font-size:22px;font-weight:700;padding:10px 14px;border:4px solid #2b3a67;border-radius:16px;font-family:inherit;box-sizing:border-box;-webkit-user-select:text;user-select:text}
+  #ovName select{pointer-events:auto;margin-top:8px;width:min(86%,420px);font-size:20px;font-weight:800;padding:11px 12px;border:4px solid #2b3a67;border-radius:16px;font-family:inherit;color:#2b3a67;background:#fff;box-sizing:border-box;-webkit-user-select:auto;user-select:auto}
+  #ovName a.walkin{pointer-events:auto;text-wrap:balance;display:block;box-sizing:border-box;width:min(86%,420px);margin-top:10px;padding:8px 10px;text-align:center;font-size:20px;font-weight:900;line-height:1.3;color:#c2410c;background:#fff4d6;border:3px dashed #ff8a1a;border-radius:16px;text-decoration:none}
+  #ovName select:disabled{background:#f3f4f6;color:#9ca3af}
+  #ovName label{pointer-events:none;width:min(86%,420px);margin-top:8px;font-size:18px;font-weight:900;color:#2b3a67;text-align:left}
   #nameList{pointer-events:auto;margin-top:10px;width:min(86%,420px);flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;
     background:#fff;border:4px solid #2b3a67;border-radius:16px;box-sizing:border-box}
   #nameList div{font-size:24px;font-weight:800;color:#2b3a67;padding:11px 14px;border-bottom:2px solid #e3ecf7;text-align:left}
@@ -123,6 +128,24 @@
   #nameList div.none{color:#888;text-align:center}
   #ovName .big{margin-top:12px;font-size:32px;padding:8px 36px;flex:none}
   #ovName .big[disabled],#startBtn[disabled]{opacity:.45;filter:grayscale(.5);box-shadow:0 3px 0 #2b3a67;pointer-events:none}
+  /* 登入（選名字）畫面：與會議報到網站共用的輕量賽博龐克風格。只改這個畫面，戰鬥場景不動。 */
+  #ovName{background:linear-gradient(rgba(8,145,178,.1) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,rgba(8,145,178,.1) 1px,transparent 1px) 0 0/28px 28px,
+    radial-gradient(520px 300px at 0% 0%,rgba(0,229,255,.3),transparent 62%),radial-gradient(480px 280px at 100% 8%,rgba(255,43,214,.22),transparent 58%),rgba(242,249,255,.93)}
+  #ovName h2.nm{font-family:"Orbitron","Noto Sans TC",sans-serif;font-size:40px;letter-spacing:.06em;color:#0b1630;-webkit-text-stroke:0;paint-order:normal;
+    text-shadow:0 0 14px rgba(0,229,255,.6),3px 3px 0 rgba(255,43,214,.5)}
+  #ovName h2.nm::before{content:"// ";color:#ff2bd6;text-shadow:none}
+  #ovName .sub{font-size:19px;color:#274b78;text-shadow:none;margin-top:6px}
+  #ovName label{color:#0b1630}
+  #ovName select{border:2px solid #0891b2;color:#0b1630}
+  #ovName select:focus{outline:none;border-color:#ff2bd6;box-shadow:0 0 0 3px rgba(255,43,214,.28),0 0 14px rgba(255,43,214,.45)}
+  #ovName select:disabled{background:#eef3f8;color:#5b6b86;border-color:#9fb6c9}
+  #ovName a.walkin{color:#b0128f;background:#fff4fd;border:2px dashed #ff2bd6;box-shadow:0 0 12px rgba(255,43,214,.25);font-size:20px}
+  #ovName .btn.big{border:2px solid #0b1630;background:linear-gradient(180deg,#5cf0ff,#00d9f5);color:#06142b;letter-spacing:.04em;
+    box-shadow:0 0 16px rgba(0,229,255,.7),4px 4px 0 #ff2bd6;border-radius:18px;opacity:1}
+  #ovName .btn.big:active:not([disabled]){transform:translate(3px,3px);box-shadow:0 0 12px rgba(0,229,255,.7),1px 1px 0 #ff2bd6;background:linear-gradient(180deg,#5cf0ff,#00d9f5)}
+  #ovName .btn.big[disabled]{box-shadow:none;opacity:.5}
+  #ovName #nameSkip{border:2px solid #ff2bd6;background:#ffe6fa;color:#7a0c63;font-size:20px!important;box-shadow:0 0 12px rgba(255,43,214,.4),3px 3px 0 #00e5ff!important;opacity:1}
+  #ovName #nameSkip:active{background:#ffd0f4;transform:translate(2px,2px)}
   .lockNote{text-wrap:balance;display:none;margin-top:10px;background:#fff;border:3px solid #2f8cff;color:#1c4fa8;font-weight:900;font-size:19px;padding:5px 14px;border-radius:14px}
   #banner{position:absolute;left:50%;top:26%;transform:translateX(-50%);display:none;z-index:7;pointer-events:none;white-space:nowrap;
     font-size:clamp(42px,13vw,84px);font-weight:900;color:#ff3d7f;-webkit-text-stroke:4px #fff;paint-order:stroke fill;text-shadow:0 6px 0 #ffd23f,0 11px 0 #2b3a67;letter-spacing:.04em}
@@ -154,11 +177,12 @@
     #verdict{font-size:34px;margin-bottom:4px}#groupCard .v{font-size:20px;margin-top:2px}
     #ovTitle .sub{display:none}
     .lockNote{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:16px;margin:0;padding:3px 12px;white-space:nowrap;z-index:6}
-    #ovName h2.nm{font-size:32px}#ovName input{font-size:18px;padding:5px 12px;margin-top:4px}#ovName .big{font-size:24px;padding:4px 30px;margin-top:6px}#nameList div{font-size:19px;padding:7px 12px}#ovName .sub{display:none}
+    #ovName h2.nm{font-size:32px}#ovName select{font-size:18px;padding:5px 10px;margin-top:2px}#ovName label{display:none}#ovName a.walkin{font-size:16px;padding:3px 10px;margin-top:4px}#ovName .big{font-size:24px;padding:4px 30px;margin-top:6px}#nameList div{font-size:19px;padding:7px 12px}#ovName .sub{display:none}
     #ovChest{align-items:flex-start;justify-content:center;width:50%;padding-left:calc(env(safe-area-inset-left,0px) + 3%);padding-right:0}
     #ovChest #chestTop,#ovChest #chestBottom{align-items:flex-start;display:flex;flex-direction:column}
     #chestBottom{margin-top:10px}
   }
+  @media (orientation:landscape) and (max-height:520px){ #ovName h2.nm{font-size:28px} #ovName #nameSkip{font-size:18px!important} }
 </style>
 </head>
 <body class="noctl">
@@ -197,9 +221,15 @@
     <!-- 沒有帶身分(?id=)時，才會問姓名；只用來查自己的組別，不會顯示名單 -->
     <div class="ov" id="ovName">
       <h2 class="nm">你是誰？</h2>
-      <div class="sub" style="margin-top:8px">輸入你簽到時的姓名，<br>寶箱才會告訴你是哪一組喔！</div>
-      <input id="nameQ" type="text" placeholder="例如：王小明" autocomplete="off">
-      <button class="btn big" id="nameOk">確認，開始！</button>
+      <div class="sub" style="margin-top:8px">先選區域、分校，再選你的名字，<br>寶箱才會告訴你是哪一組喔！</div>
+      <label for="selRegion">區域</label>
+      <select id="selRegion"><option value="">請選擇區域</option></select>
+      <label for="selBranch">分校</label>
+      <select id="selBranch" disabled><option value="">請先選擇區域</option></select>
+      <label for="selName">名字</label>
+      <select id="selName" disabled><option value="">請先選擇分校</option></select>
+      <a class="walkin" href="https://sylargpt.vercel.app">😅 名單裡找不到自己？→ 當場報名</a>
+      <button class="btn big" id="nameOk" disabled>確認，開始！</button>
       <button class="btn" id="nameSkip" style="margin-top:14px;padding:6px 22px;font-size:20px;border-radius:999px;box-shadow:0 3px 0 #2b3a67">先玩玩看（不查分組）</button>
     </div>
 
@@ -231,6 +261,8 @@
 </div>
 
 <script src="assets/lookup.js"></script>
+<script src="assets/roster-list.js"></script>
+<script src="assets/walkin.js"></script>
 <script>
 "use strict";
 /* =====================================================================
@@ -609,8 +641,8 @@ function setHeld(k,v){
 }
 const KEYMAP={ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",ArrowUp:"up",KeyW:"up",ArrowDown:"down",KeyS:"down",
   Space:"jump",KeyZ:"punch",KeyJ:"punch",KeyX:"kick",KeyK:"kick",KeyC:"call",KeyL:"call",KeyE:"call",KeyU:"ult",KeyV:"ult"};
-addEventListener("keydown",e=>{ const k=KEYMAP[e.code]; if(!k) return; e.preventDefault(); if(!e.repeat) setHeld(k,true); if(k==="up"&&!e.repeat) G.hero.buf.jump=0.16; if(k==="ult"&&!e.repeat) fireUlt(); });
-addEventListener("keyup",e=>{ const k=KEYMAP[e.code]; if(!k) return; e.preventDefault(); setHeld(k,false); });
+addEventListener("keydown",e=>{ if(e.target&&e.target.tagName==="SELECT") return; const k=KEYMAP[e.code]; if(!k) return; e.preventDefault(); if(!e.repeat) setHeld(k,true); if(k==="up"&&!e.repeat) G.hero.buf.jump=0.16; if(k==="ult"&&!e.repeat) fireUlt(); });
+addEventListener("keyup",e=>{ if(e.target&&e.target.tagName==="SELECT") return; const k=KEYMAP[e.code]; if(!k) return; e.preventDefault(); setHeld(k,false); });
 addEventListener("blur",()=>{ for(const k in held) held[k]=false; });
 
 // 動作鍵（拳/踢/跳/援兵）
@@ -689,17 +721,34 @@ const HAS_LOOKUP=!!(LOOKUP&&LOOKUP.keys&&Object.keys(LOOKUP.keys).length);
 const normStr=s=>(s||"").normalize("NFKC").replace(/\s+/g,"").toLowerCase();
 const keyHash=(kind,...parts)=>sha256hex((LOOKUP.salt||"")+"|"+kind+"|"+parts.join("|")).slice(0,16);
 const ID_FROM_URL=(Q.get("id")||"").trim(), NAME_FROM_URL=(Q.get("name")||"").trim(), BRANCH_FROM_URL=(Q.get("branch")||"").trim();
-let TYPED_NAME="";
+const WALK_FROM_URL=(Q.get("w")||"").trim(), REGION_FROM_URL=(Q.get("region")||"").trim();
+let TYPED_NAME="", TYPED_BRANCH="", TYPED_REGION="", TYPED_WALK="";
+let WALK_GROUP=null;   // 當場報名者：向會議報到網站查到的下午組別（沒查到就是 null）
+const walkMode=()=>NAME_FROM_URL?WALK_FROM_URL:TYPED_WALK;   // ""=名單內、"1"=只有當場報名、"2"=名單內也有當場報名紀錄
 function resolveGroup(){          // 回傳組別字串（如 "A1"）或 null
   if(!HAS_LOOKUP) return null;
+  const wm=walkMode();
+  if(wm==="1") return WALK_GROUP||null;           // 不在名單內：只認會議報到網站的查詢結果，避免短名字撞到別人
+  const g=resolveRosterGroup();
+  return g||(wm?WALK_GROUP||null:null);
+}
+function prefetchWalkGroup(tries){
+  const wm=walkMode(); if(!wm||!window.PodWalkin) return;
+  const name=NAME_FROM_URL||TYPED_NAME, branch=BRANCH_FROM_URL||TYPED_BRANCH, region=REGION_FROM_URL||TYPED_REGION;
+  if(!name||!branch||!region||WALK_GROUP) return;
+  PodWalkin.fetchGroup(region,branch,name).then(g=>{
+    if(g) WALK_GROUP=g; else if((tries||0)<4) setTimeout(()=>prefetchWalkGroup((tries||0)+1),(tries||0)*3000+1500);
+  });
+}
+function resolveRosterGroup(){
   const keys=LOOKUP.keys;
   if(ID_FROM_URL){ const g=keys[keyHash("id",ID_FROM_URL.toLowerCase())]; if(g) return g; }
   const nm=NAME_FROM_URL||TYPED_NAME; if(!nm) return null;
   const toks=nm.split(/\s+/).filter(Boolean), cands=new Set([normStr(nm)]);
   toks.forEach(t=>cands.add(normStr(t))); if(toks.length>1) cands.add(normStr(toks.slice(1).join(" ")));
-  const br=normStr(BRANCH_FROM_URL);
+  const br=normStr(BRANCH_FROM_URL||TYPED_BRANCH);
   for(const n of cands){ if(!n) continue;
-    if(br){ const g=keys[keyHash("nb",br,n)]; if(g) return g; }
+    if(br){ const g=keys[keyHash("nb",br,n)]; if(g) return g; continue; }   // 有分校就只認「分校+名字」，避免短名字撞到別人
     const g2=keys[keyHash("n",n)]; if(g2) return g2; }
   return null;
 }
@@ -799,11 +848,36 @@ function refreshLockUI(){
   }
 }
 $("#startBtn").addEventListener("click",()=>{ if(isLocked()){ refreshLockUI(); sfx("fake"); return; } sfx("jump");
-  if(needName()){ $("#nameQ").value=""; setMode("name"); } else startFight(); });
-$("#nameOk").addEventListener("click",()=>{ TYPED_NAME=$("#nameQ").value.trim(); sfx("jump"); startFight(); });
-$("#nameSkip").addEventListener("click",()=>{ TYPED_NAME=""; startFight(); });
-$("#nameQ").addEventListener("keydown",e=>{ e.stopPropagation(); if(e.key==="Enter") $("#nameOk").click(); });
-$("#nameQ").addEventListener("keyup",e=>e.stopPropagation());
+  if(needName()){ resetPicker(); setMode("name"); } else startFight(); });
+/* ---- 區域 → 分校 → 名字（與入口頁同一份名單 assets/roster-list.js，只有姓名、沒有組別；當場報名的人會併進來） ---- */
+const RL=window.ROSTER_LIST||{order:[],people:[]};
+let RPEOPLE=(RL.people||[]).map(p=>({region:p.region,branch:p.branch,name:p.name,walk:0}));
+let RREGIONS=RL.order&&RL.order.length?RL.order:[...new Set(RPEOPLE.map(p=>p.region))];
+const selR=$("#selRegion"), selB=$("#selBranch"), selN=$("#selName"), okBtn=$("#nameOk");
+function pOpt(sel,label,value){ const o=document.createElement("option"); o.value=value; o.textContent=label; sel.appendChild(o); }
+function pReset(sel,ph,dis){ sel.innerHTML=""; pOpt(sel,ph,""); sel.disabled=!!dis; }
+const pKeep=(sel,keep)=>{ sel.value=keep&&[...sel.options].some(o=>o.value===keep)?keep:""; };
+function pFillRegions(){ const keep=selR.value; pReset(selR,"請選擇區域",false);
+  for(const r of RREGIONS) if(RPEOPLE.some(p=>p.region===r)) pOpt(selR,r,r); pKeep(selR,keep); }
+function pFillBranches(){ const r=selR.value, keep=selB.value; pReset(selB,r?"請選擇分校":"請先選擇區域",!r);
+  if(r){ const seen=new Set(); for(const p of RPEOPLE) if(p.region===r&&!seen.has(p.branch)){ seen.add(p.branch); pOpt(selB,p.branch,p.branch); } } pKeep(selB,keep); }
+function pFillNames(){ const r=selR.value, b=selB.value, keep=selN.value; pReset(selN,b?"請選擇名字":"請先選擇分校",!b);
+  if(b) for(const p of RPEOPLE) if(p.region===r&&p.branch===b) pOpt(selN,p.name,p.name);
+  pKeep(selN,keep); okBtn.disabled=!selN.value; }
+function resetPicker(){ selR.value=""; selB.value=""; selN.value=""; pFillRegions(); pFillBranches(); pFillNames();
+  /* 當場報名的人：每次打開都重讀；讀不到就維持名單（不顯示錯誤） */
+  if(window.PodWalkin) PodWalkin.loadWalkins().then(list=>{ if(!list||!list.length) return;
+    const m=PodWalkin.merge(RL,list); RPEOPLE=m.people; RREGIONS=m.order; pFillRegions(); pFillBranches(); pFillNames(); }); }
+selR.addEventListener("change",()=>{ selB.value=""; selN.value=""; pFillBranches(); pFillNames(); });
+selB.addEventListener("change",()=>{ selN.value=""; pFillNames(); });
+selN.addEventListener("change",()=>{ okBtn.disabled=!selN.value; });
+okBtn.addEventListener("click",()=>{ if(!selN.value) return;
+  const me=RPEOPLE.find(p=>p.region===selR.value&&p.branch===selB.value&&p.name===selN.value);
+  TYPED_NAME=selN.value; TYPED_BRANCH=selB.value; TYPED_REGION=selR.value; TYPED_WALK=me&&me.walk?String(me.walk):"";
+  WALK_GROUP=null; prefetchWalkGroup(0); sfx("jump"); startFight(); });
+$("#nameSkip").addEventListener("click",()=>{ TYPED_NAME=""; TYPED_BRANCH=""; TYPED_REGION=""; TYPED_WALK=""; startFight(); });
+if(NAME_FROM_URL&&WALK_FROM_URL) prefetchWalkGroup(0);   // 從入口頁帶身分進來的當場報名者，先去查組別
+pFillRegions(); pFillBranches(); pFillNames();
 $("#againBtn").addEventListener("click",startFight);
 $("#chestTap").addEventListener("pointerdown",e=>{ e.preventDefault(); openChest(); });
 $("#titleText").textContent=CONFIG.TITLE;

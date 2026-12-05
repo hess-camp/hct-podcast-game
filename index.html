@@ -6,54 +6,75 @@
 <meta name="theme-color" content="#bfe8ff">
 <title>2026.12.08 HCT</title>
 <link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap">
 <style>
-  html,body{margin:0;min-height:100%;background:#bfe8ff;
-    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sans-serif;
-    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;color:#2b3a67}
-  body{min-height:100dvh;background:linear-gradient(#7cc8ff 0%,#e9f8ff 42%,#fff6d8 100%)}
+  /* 與會議報到網站共用的「輕量賽博龐克」風格：亮色底、霓虹青／洋紅、細格線＋掃描線、科技感標題字 */
+  :root{--cyan:#00e5ff;--cyan-deep:#0891b2;--magenta:#ff2bd6;--magenta-deep:#b0128f;--ink:#0b1630;
+    --display:"Orbitron","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+  html,body{margin:0;min-height:100%;background:#f2f9ff;
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sans-serif;font-size:18px;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;color:#14213d}
+  body{min-height:100dvh;position:relative;
+    background:
+      radial-gradient(700px 360px at 0% -8%,rgba(0,229,255,.28) 0%,transparent 62%),
+      radial-gradient(640px 340px at 100% 4%,rgba(255,43,214,.2) 0%,transparent 58%),
+      linear-gradient(rgba(8,145,178,.09) 1px,transparent 1px) 0 0/28px 28px,
+      linear-gradient(90deg,rgba(8,145,178,.09) 1px,transparent 1px) 0 0/28px 28px,#f2f9ff}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:repeating-linear-gradient(0deg,rgba(11,34,48,.025) 0,rgba(11,34,48,.025) 1px,transparent 1px,transparent 4px)}
   #app{min-height:100dvh;min-height:100svh;display:flex;flex-direction:column;align-items:center;
-    padding:calc(env(safe-area-inset-top,0px) + 18px) 20px calc(env(safe-area-inset-bottom,0px) + 24px);
+    padding:calc(env(safe-area-inset-top,0px) + 18px) 18px calc(env(safe-area-inset-bottom,0px) + 24px);
     box-sizing:border-box}
-  header{text-align:center;margin-bottom:8px}
-  .date{margin:0;font-size:clamp(34px,10vw,52px);font-weight:900;color:#ff6a1a;letter-spacing:.04em;line-height:1.1;
-    -webkit-text-stroke:3px #fff;paint-order:stroke fill;text-shadow:0 4px 0 #ffd23f,0 8px 0 #2b3a67}
-  .event{margin:10px 0 0;font-size:20px;font-weight:800;color:#2b3a67;text-shadow:0 0 8px #fff}
-  .card{width:min(440px,100%);margin-top:22px;background:#fff;border:4px solid #2b3a67;border-radius:28px;
-    box-shadow:0 8px 0 #2b3a67;padding:22px 18px 24px;box-sizing:border-box}
+  header{text-align:center;margin-bottom:8px;width:min(440px,100%);box-sizing:border-box;padding:16px 14px 14px;
+    background:linear-gradient(120deg,#fff 0%,#e6fbff 55%,#ffe9fa 100%);border:2px solid var(--cyan);border-radius:18px;
+    box-shadow:0 0 18px rgba(0,229,255,.45),5px 5px 0 rgba(255,43,214,.35);
+    clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px))}
+  .tag{margin:0 0 4px;font-family:var(--display);font-size:18px;font-weight:700;letter-spacing:.12em;color:var(--magenta-deep);text-transform:uppercase}
+  .date{margin:0;font-family:var(--display);font-size:clamp(24px,6.6vw,36px);font-weight:900;color:var(--ink);letter-spacing:.04em;line-height:1.15;
+    text-shadow:0 0 14px rgba(0,229,255,.55),2px 2px 0 rgba(255,43,214,.45)}
+  .event{margin:8px 0 0;font-size:20px;font-weight:800;color:#1c3a66}
+  .card{width:min(440px,100%);margin-top:22px;background:rgba(255,255,255,.94);border:2px solid var(--cyan);border-radius:20px;
+    box-shadow:0 0 16px rgba(0,229,255,.4),5px 5px 0 rgba(255,43,214,.3);padding:22px 18px 24px;box-sizing:border-box}
   .view{display:none;width:100%;max-width:440px;flex:1;display:none;flex-direction:column;align-items:center}
   .view.show{display:flex}
   .btn{display:flex;align-items:center;justify-content:center;flex-direction:column;width:100%;
-    border:4px solid #2b3a67;background:#ffd23f;color:#2b3a67;font-weight:900;font-size:28px;
-    border-radius:24px;box-shadow:0 7px 0 #2b3a67;padding:16px 16px 14px;margin:0;font-family:inherit;
+    border:2px solid var(--ink);background:linear-gradient(180deg,#5cf0ff,#00d9f5);color:#06142b;font-weight:900;font-size:26px;letter-spacing:.03em;
+    border-radius:18px;box-shadow:0 0 16px rgba(0,229,255,.7),4px 4px 0 var(--magenta);padding:16px 16px 14px;margin:0;font-family:inherit;
     box-sizing:border-box;line-height:1.2;cursor:pointer;-webkit-appearance:none;appearance:none}
-  .btn:active:not([disabled]){transform:translateY(5px);box-shadow:0 2px 0 #2b3a67}
-  .btn small{display:block;font-size:16px;font-weight:800;margin-top:6px;opacity:.85}
-  .btn.blue{background:#7ad7ff;border-color:#1c4fa8;box-shadow:0 7px 0 #1c4fa8;color:#123a7a}
-  .btn.blue:active:not([disabled]){box-shadow:0 2px 0 #1c4fa8}
-  .btn[disabled]{opacity:.55;filter:grayscale(.35);box-shadow:0 4px 0 #2b3a67;cursor:not-allowed;transform:none}
-  .btn.blue[disabled]{box-shadow:0 4px 0 #1c4fa8}
-  .stack{display:flex;flex-direction:column;gap:16px;width:100%}
-  .back{margin-top:16px;background:#fff;font-size:20px;padding:8px 18px;width:auto;border-radius:999px;box-shadow:0 4px 0 #2b3a67}
-  h2{margin:0 0 6px;font-size:28px;font-weight:900;text-align:center}
-  .hint{text-align:center;font-size:16px;font-weight:700;color:#1c4fa8;margin:0 0 16px}
-  label{display:block;font-size:16px;font-weight:900;margin:12px 0 6px}
-  select{width:100%;font-size:20px;font-weight:800;font-family:inherit;color:#2b3a67;
-    border:4px solid #2b3a67;border-radius:16px;padding:12px 12px;background:#fff;box-sizing:border-box;
+  .btn:active:not([disabled]){transform:translate(3px,3px);box-shadow:0 0 12px rgba(0,229,255,.7),1px 1px 0 var(--magenta)}
+  .btn small{display:block;font-size:18px;font-weight:800;margin-top:6px;opacity:.9}
+  .btn.blue{background:#ffe6fa;border-color:var(--magenta);color:#7a0c63;box-shadow:0 0 14px rgba(255,43,214,.4),4px 4px 0 var(--cyan)}
+  .btn.blue:active:not([disabled]){box-shadow:0 0 10px rgba(255,43,214,.4),1px 1px 0 var(--cyan)}
+  .btn[disabled]{opacity:.55;filter:grayscale(.35);box-shadow:none;cursor:not-allowed;transform:none}
+  .btn.blue[disabled]{box-shadow:none}
+  .stack{display:flex;flex-direction:column;gap:18px;width:100%}
+  .back{margin-top:18px;background:#fff;font-size:20px;padding:8px 20px;width:auto;border-radius:999px;border-color:var(--cyan-deep);box-shadow:0 0 12px rgba(0,229,255,.4)}
+  h2{margin:0 0 6px;font-family:var(--display);font-size:26px;font-weight:900;text-align:center;color:var(--ink);letter-spacing:.02em}
+  h2::before{content:"// ";color:var(--magenta)}
+  .hint{text-align:center;font-size:18px;font-weight:700;color:#274b78;margin:0 0 14px}
+  label{display:block;font-size:18px;font-weight:800;color:var(--ink);margin:12px 0 6px}
+  select{width:100%;font-size:20px;font-weight:800;font-family:inherit;color:var(--ink);
+    border:2px solid var(--cyan-deep);border-radius:16px;padding:12px 12px;background:#fff;box-sizing:border-box;
     -webkit-user-select:auto}
-  select:disabled{background:#f3f4f6;color:#9ca3af}
+  select:focus{outline:none;border-color:var(--magenta);box-shadow:0 0 0 3px rgba(255,43,214,.28),0 0 14px rgba(255,43,214,.45)}
+  select:disabled{background:#eef3f8;color:#5b6b86;border-color:#9fb6c9}
+  a.walkin{display:block;text-wrap:balance;margin:16px 0 0;padding:10px 12px;text-align:center;font-size:21px;font-weight:900;line-height:1.35;color:var(--magenta-deep);background:#fff4fd;border:2px dashed var(--magenta);border-radius:16px;text-decoration:none;box-shadow:0 0 12px rgba(255,43,214,.25);-webkit-user-select:none}
+  a.walkin:active{background:#ffe3f8}
   #goFight{margin-top:22px;font-size:24px;padding:14px 12px}
-  .sun{position:fixed;top:24px;right:18px;width:64px;height:64px;border-radius:50%;background:#ffe066;
-    box-shadow:0 0 0 14px rgba(255,236,150,.45);pointer-events:none;z-index:0}
+  .sun{display:none}
   header,.card,.view{position:relative;z-index:1}
   @media (orientation:landscape){
     #app{padding-top:calc(env(safe-area-inset-top,0px) + 8px);padding-bottom:12px}
-    .date{font-size:34px}.event{font-size:16px;margin-top:4px}
+    .date{font-size:30px}.event{font-size:18px;margin-top:4px}.tag{display:none}
+    header{padding:8px 12px}
     .card{margin-top:10px;padding:14px 16px 16px}
-    .btn{font-size:22px;padding:10px 12px 9px}.btn small{font-size:14px;margin-top:3px}
-    h2{font-size:22px}.hint{margin-bottom:8px;font-size:14px}
+    .btn{font-size:22px;padding:10px 12px 9px}.btn small{font-size:18px;margin-top:3px}
+    h2{font-size:22px}.hint{margin-bottom:8px;font-size:18px}
     label{margin:6px 0 4px}select{font-size:18px;padding:7px 10px}
+    a.walkin{margin-top:8px;font-size:18px;padding:6px 10px}
     #goFight{margin-top:12px;font-size:20px;padding:9px 12px}
-    .stack{gap:10px}.back{margin-top:8px;font-size:16px;padding:5px 16px}
+    .stack{gap:10px}.back{margin-top:8px;font-size:18px;padding:5px 16px}
   }
 </style>
 </head>
@@ -61,6 +82,7 @@
 <div class="sun" aria-hidden="true"></div>
 <div id="app">
   <header>
+    <p class="tag">HESS 現場報到</p>
     <h1 class="date">2026.12.08 HCT</h1>
     <p class="event">美語教務主管會議</p>
   </header>
@@ -84,6 +106,7 @@
       <select id="selBranch" disabled><option value="">請選擇分校</option></select>
       <label for="selName">名字</label>
       <select id="selName" disabled><option value="">請選擇名字</option></select>
+      <a class="walkin" id="walkin" href="https://sylargpt.vercel.app">😅 名單裡找不到自己？→ 當場報名</a>
       <button type="button" class="btn" id="goFight" disabled>開始勇者大亂鬥</button>
     </div>
     <button type="button" class="btn back" id="btnBack">← 回上一頁</button>
@@ -91,7 +114,8 @@
 </div>
 
 <script src="assets/roster-list.js"></script>
-<footer style="text-align:center;padding:24px 12px 28px;font-size:18px;font-weight:700;color:#2b3a67;opacity:.8">Designed by Sylar</footer>
+<script src="assets/walkin.js"></script>
+<footer style="position:relative;z-index:1;text-align:center;padding:24px 12px 28px;font-size:18px;font-weight:700;font-family:var(--display);letter-spacing:.04em;color:#274b78">😎 Designed by Sylar</footer>
 <script>
 "use strict";
 const UNLOCK_AT="2026-12-08T12:00:00+08:00";
@@ -118,16 +142,17 @@ $("#btnPodcast").addEventListener("click",()=>{
 });
 $("#btnBack").addEventListener("click",()=>show("viewHome"));
 
-const people=DATA.people||[];
-const regions=DATA.order&&DATA.order.length?DATA.order:[...new Set(people.map(p=>p.region))];
+let people=(DATA.people||[]).map(p=>({region:p.region,branch:p.branch,name:p.name,walk:0}));
+let regions=DATA.order&&DATA.order.length?DATA.order:[...new Set(people.map(p=>p.region))];
 const selR=$("#selRegion"), selB=$("#selBranch"), selN=$("#selName"), go=$("#goFight");
 
 function opt(sel,label,value){
   const o=document.createElement("option"); o.value=value??label; o.textContent=label; sel.appendChild(o);
 }
 function fillRegions(){
-  selR.innerHTML=""; opt(selR,"請選擇區域","");
+  const keep=selR.value; selR.innerHTML=""; opt(selR,"請選擇區域","");
   for(const r of regions) if(people.some(p=>p.region===r)) opt(selR,r,r);
+  selR.value=keep&&[...selR.options].some(o=>o.value===keep)?keep:"";
 }
 function branchesOf(region){
   const seen=[], set=new Set();
@@ -138,31 +163,43 @@ function namesOf(region,branch){
   return people.filter(p=>p.region===region&&p.branch===branch);
 }
 function reset(sel,ph,dis){ sel.innerHTML=""; opt(sel,ph,""); sel.disabled=!!dis; }
-selR.addEventListener("change",()=>{
-  const r=selR.value;
+function fillBranches(){
+  const r=selR.value, keep=selB.value;
   reset(selB, r?"請選擇分校":"請先選擇區域", !r);
-  reset(selN,"請選擇名字",true);
   if(r) for(const b of branchesOf(r)) opt(selB,b,b);
-  go.disabled=true;
-});
-selB.addEventListener("change",()=>{
-  const r=selR.value, b=selB.value;
+  selB.value=keep&&[...selB.options].some(o=>o.value===keep)?keep:"";
+}
+function fillNames(){
+  const r=selR.value, b=selB.value, keep=selN.value;
   reset(selN, b?"請選擇名字":"請先選擇分校", !b);
   if(b) for(const p of namesOf(r,b)) opt(selN,p.name,p.name);
-  go.disabled=true;
-});
+  selN.value=keep&&[...selN.options].some(o=>o.value===keep)?keep:"";
+  go.disabled=!selN.value;
+}
+selR.addEventListener("change",()=>{ selB.value=""; selN.value=""; fillBranches(); fillNames(); });
+selB.addEventListener("change",()=>{ selN.value=""; fillNames(); });
 selN.addEventListener("change",()=>{ go.disabled=!selN.value; });
 
 go.addEventListener("click",()=>{
   if(!selN.value||!selB.value) return;
-  const p=new URLSearchParams({name:selN.value, branch:selB.value});
+  const me=people.find(p=>p.region===selR.value&&p.branch===selB.value&&p.name===selN.value);
+  const p=new URLSearchParams({name:selN.value, branch:selB.value, region:selR.value});
+  if(me&&me.walk) p.set("w",String(me.walk));
   if(Q.get("preview")) p.set("preview","1");
   if(Q.get("now")) p.set("now",Q.get("now"));
+  if(Q.get("api")&&window.PodWalkin&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) p.set("api",Q.get("api"));
   location.href="game.html?"+p.toString();
 });
 
+/* 當場報名的人：背景讀取，讀不到就維持原本名單 */
+function applyWalkins(list){
+  if(!list||!list.length||!window.PodWalkin) return;
+  const m=PodWalkin.merge(DATA,list); people=m.people; regions=m.order;
+  fillRegions(); fillBranches(); fillNames();
+}
 fillRegions();
 refreshLock();
+if(window.PodWalkin) PodWalkin.loadWalkins().then(applyWalkins);
 </script>
 </body>
 </html>
