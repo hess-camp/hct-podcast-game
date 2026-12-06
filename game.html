@@ -350,10 +350,11 @@ const CONFIG = {
   ULT_HP_FRAC: 1/3,                    // 轟炸後怪物血量改為原本 max 的 1/3（取較小值，至少 1，不會直接打死）
   UFO_HEAD_IMG: "assets/ufo-girl-head.png",
   /* ---- 天神（原三兄弟第二位，現在是男性天神）：結局時從天而降、滿天蝴蝶、變出寶箱 ---- */
-  /* ---- 康康舞美女（怪物的幫手）：倒數 50/40/20 秒各出場一次，只扣一點點血 ---- */
+  /* ---- 康康舞美女（怪物的幫手）：倒數 50/40/20 秒各出場一次；近身使出春麗式無影腳 ---- */
   CANCAN_HEAD_IMG: "assets/cancan-head.png",
   CANCAN_TIMES: [50, 40, 20],
-  CANCAN_DMG: 2,                       // 踢中只扣 2 點（HERO_HP 200 的 1%）
+  CANCAN_DMG: 8,                       // 每次出場總傷害（HERO_HP 200 的 4%）
+  CANCAN_HITS: 4,                      // 分成幾下扣血（預設 4 下 × 2 點）
   GOD_HEAD_IMG: "assets/god-head.png",
   GOD_REVEAL: 2.9,        // 天神出現後第幾秒變出寶箱
   GOD_LEAVE: 4.8,         // 第幾秒開始飛走
@@ -551,6 +552,7 @@ function sfx(kind){
       case "god":    [79,84,88,91,96].forEach((n,i)=>tone(midi(n),midi(n),.45,"sine",.08,i*.16)); noise(.5,.04,.1); break;
       case "magic":  [72,76,79,84,88,91,96].forEach((n,i)=>tone(midi(n),midi(n),.25,"triangle",.1,i*.05)); noise(.3,.08); tone(200,800,.3,"sine",.1); break;
       case "cancan": [76,80,83,80,76,83,88,83].forEach((n,i)=>tone(midi(n),midi(n),.1,"square",.06,i*.085)); break;
+      case "hyakuretsu": for(let i=0;i<8;i++){ tone(520+i*55,260,.07,"sawtooth",.07,i*.09); noise(.045,.07,i*.09); } tone(880,440,.18,"square",.08,.02); break;
       case "win": case "lose": case "chest": jingle(kind); break;
       default:       tone(300,200,.1,"sine",.1);
     }
@@ -657,7 +659,7 @@ function newGame(){
     hero:{x:Math.max(W*0.22,heroMinX+50),y:0,vy:0,vx:0,hp:CONFIG.HERO_HP,max:CONFIG.HERO_HP,facing:1,atkT:0,atkType:"",hitDone:true,stun:0,inv:0,crouch:false,walkT:0,moving:false,buf:{},hs:{a:0,v:0,s:0,sv:0},dizzy:0,flat:0,landT:0},
     mon:{x:W*0.72,hp:CONFIG.MON_HP,max:CONFIG.MON_HP,facing:-1,state:"idle",st:0,flash:0,stun:0,stunImm:0,vx:0,nextThrow:2.4,swipeCd:2,hitDone:true,aimH:34,burst:0},
     bros:[], dbs:[], fx:[], bub:null, hbub:null, slow:0, said:{},
-    cc:{active:false,n:0,state:"",t:0,x:0,dir:1,face:-1,lane:14,ph:0,vx:0,fast:false,callPending:false,hit:false,said:false,cool:0,sp:300},
+    cc:{active:false,n:0,state:"",t:0,x:0,dir:1,face:-1,lane:14,ph:0,vx:0,fast:false,callPending:false,hit:false,said:false,cool:0,sp:300,nHit:0,vKick:0,callout:0,flurried:false,whiff:false},
     bk:{cd:CONFIG.BACKUP_START_CD, active:false, t:0},
     ult:{used:false, active:false, t:0, ufo:null, bombs:[], flash:0, sliver:false, dropped:0},
     chest:{p:0, state:"closed", drop:0, t:0, group:"", fakedOut:false},
@@ -1556,10 +1558,11 @@ function drawMonster(c,m,t){
 /* =====================================================================
  *  康康舞美女（怪物的幫手）— 擺爛迷因風：大假髮＋小身體
  *  出場：倒數 0:50 / 0:40 / 0:20（CONFIG.CANCAN_TIMES）；不和援兵兄弟同時在畫面上。
- *  流程 ≈ 5 秒：跳著康康舞走進來 → 原地高踢 → 衝上前踢一腳（只扣 CANCAN_DMG 點血）→ 跳舞離場
+ *  流程 ≈ 5 秒：跳著康康舞走進來 → 原地高踢 → 衝上前使出春麗式無影腳（CANCAN_DMG 點，分 CANCAN_HITS 下）→ 跳舞離場
  *  Ste 看到她會說「是在搞笑吧」
  * ===================================================================== */
 const CC_RAINBOW=["#ff3d7f","#ffd23f","#3bceac","#4d9de0","#9b5de5","#ff9f1c"];
+const CC_RUSH=.45, CC_FLURRY=1.2, CC_VKICKS=8;
 function ccDance(){ return landscape?300:135; }   // 跳舞站位離 Ste 的距離（橫向拉遠，留空間給 Ste 的對話框）
 function standPos(h,m,side){      // 站位：避開怪物，優先走怪物那一側
   const D=ccDance(), ok=d=>{ const x=h.x+d*D; return x>=50&&x<=W-50&&Math.abs(x-m.x)>=105; };
@@ -1570,18 +1573,27 @@ function startCancan(){
   const cc=G.cc, m=G.mon, h=G.hero;
   cc.dir=standPos(h,m,m.x>=h.x?1:-1);
   cc.active=true; cc.state="in"; cc.t=0; cc.hit=false; cc.fast=false; cc.said=false; cc.ph=0; cc.vx=0;
+  cc.nHit=0; cc.vKick=0; cc.callout=0; cc.flurried=false; cc.whiff=false;
   cc.x=cc.dir>0?W+80:-80; cc.lane=0; cc.face=-cc.dir;
   cc.sp=clamp(Math.abs(clamp(h.x+cc.dir*ccDance(),50,W-50)-cc.x)/1.5,200,380);
   sfx("cancan");
 }
-function cancanHit(){
-  const h=G.hero, cc=G.cc; if(G.mode!=="play"||h.inv>0) return;
-  fxBurst(cc.x+cc.face*34,44,8,["#ff4fa8","#ffd23f","#fff"]);
-  if(heroBackupSafe()){ fxText(h.x,92+h.y,"叮！","#7af6ff",26); return; }
-  const dmg=CONFIG.CANCAN_DMG; if(h.hp>dmg) h.hp-=dmg;     // 只扣一點點，絕不致命
-  h.vx+=-sign(cc.x-h.x)*80; h.hs.v+=-5*h.facing; G.shake=Math.max(G.shake,.08); sfx("squeak");
-  fxText(h.x,76+h.y,"-"+dmg,"#e11d48",24);                       // 放在身體高度，不蓋住 Ste 的臉
-  fxText(h.x+sign(cc.x-h.x)*34,46+h.y,"噠！","#ff3d7f",28);
+function cancanTickDmg(i){
+  const total=CONFIG.CANCAN_DMG|0, n=Math.max(1,CONFIG.CANCAN_HITS|0);
+  const base=(total/n)|0, rem=total-base*n;
+  return base+(i<rem?1:0);
+}
+function cancanHit(i){
+  const h=G.hero, cc=G.cc; if(G.mode!=="play") return;
+  const side=sign(cc.x-h.x)||-h.facing, ix=h.x-side*22, iy=54+h.y;
+  fxBurst(ix,iy,7,["#ff4fa8","#ffd23f","#fff","#4d9de0","#9b5de5"]);
+  if(heroBackupSafe()){ G.fx.push({k:"text",x:h.x+(i%2?16:-16),y:64+h.y-(i%3)*8,vy:12,life:.6,max:.6,text:"叮！",color:"#7af6ff",size:24}); sfx("squeak"); return; }
+  const dmg=cancanTickDmg(i), dealt=Math.min(dmg,Math.max(0,h.hp-1));   // 絕不把 Ste 打到 1 以下
+  if(dealt>0) h.hp-=dealt;
+  h.hs.v+=-2.2*h.facing;
+  G.shake=Math.max(G.shake,.14);
+  sfx("squeak");
+  if(dealt>0) G.fx.push({k:"text",x:h.x+(i%2?18:-16),y:60+h.y-(i%4)*8,vy:12,life:.65,max:.65,text:"-"+dealt,color:"#e11d48",size:24});
 }
 function updateCancan(dt){
   const cc=G.cc, h=G.hero, m=G.mon;
@@ -1592,7 +1604,8 @@ function updateCancan(dt){
     if(G.mode==="play"&&cc.n<T.length&&G.time<=T[cc.n]&&cc.cool<=0&&G.time>4&&!G.bk.active&&G.bros.length===0&&!(G.ult&&G.ult.active)){ cc.n++; startCancan(); }
     return;
   }
-  cc.t+=dt; cc.ph+=dt*(cc.state==="dance"?9.5:11);
+  cc.t+=dt; cc.ph+=dt*(cc.state==="kick"&&cc.t>=CC_RUSH?28:cc.state==="dance"?9.5:11);
+  if(cc.callout>0) cc.callout=Math.max(0,cc.callout-dt);
   const ex=cc.dir>0?W+90:-90;
   if(cc.fast&&cc.state!=="out"){ cc.state="out"; cc.t=0; }
   if(cc.t>8&&cc.state!=="out"){ cc.state="out"; cc.t=0; }
@@ -1608,9 +1621,26 @@ function updateCancan(dt){
   } else if(cc.state==="kick"){
     cc.face=sign(h.x-cc.x)||cc.face;
     const kx=clamp(h.x-cc.face*86,40,W-40);
-    if(cc.t<.5){ const d=kx-cc.x, st=Math.min(Math.abs(d),560*dt)*sign(d); cc.x+=st; vx=st/dt; }
-    if(!cc.hit&&cc.t>=.52){ cc.hit=true; if(Math.abs(h.x-cc.x)<=105&&h.y<=70) cancanHit(); else if(Math.abs(h.x-cc.x)<=105) fxText(h.x,92+h.y,"踢空～","#7af6ff",24); }
-    if(cc.t>=1.15){ cc.state="out"; cc.t=0; }
+    const nHit=Math.max(1,CONFIG.CANCAN_HITS|0);
+    if(cc.t<CC_RUSH){ const d=kx-cc.x, st=Math.min(Math.abs(d),560*dt)*sign(d); cc.x+=st; vx=st/dt; }
+    else {
+      const d=kx-cc.x, st=Math.min(Math.abs(d),240*dt)*sign(d); cc.x+=st; vx=st/dt;
+      if(!cc.flurried){ cc.flurried=true; cc.callout=1.15; G.shake=Math.max(G.shake,.22); sfx("hyakuretsu"); }
+      const ft=cc.t-CC_RUSH;
+      while(cc.vKick<CC_VKICKS && ft>=(cc.vKick+.3)/CC_VKICKS*CC_FLURRY){
+        cc.vKick++;
+        const ix=h.x-cc.face*30, iy=54+h.y;
+        fxBurst(ix,iy,6,CC_RAINBOW.concat(["#fff"]));
+        G.fx.push({k:"ring",x:ix,y:iy,life:.28,max:.28,color:CC_RAINBOW[cc.vKick%CC_RAINBOW.length],r0:6,r1:40});
+        G.fx.push({k:"ring",x:ix,y:iy,life:.2,max:.2,color:"#fff",r0:4,r1:22});
+      }
+      while(cc.nHit<nHit && ft>=(cc.nHit+.5)/nHit*CC_FLURRY){
+        cc.nHit++;
+        if(Math.abs(h.x-cc.x)<=105&&h.y<=70) cancanHit(cc.nHit-1);
+        else if(Math.abs(h.x-cc.x)<=105){ if(!cc.whiff){ cc.whiff=true; fxText(h.x,92+h.y,"踢空～","#7af6ff",24); } }
+      }
+    }
+    if(cc.t>=CC_RUSH+CC_FLURRY){ cc.state="out"; cc.t=0; }
   } else { // out
     const sp=cc.fast?900:300, d=ex-cc.x; cc.face=sign(d); const st=Math.min(Math.abs(d),sp*dt)*sign(d); cc.x+=st; vx=st/dt;
     if(Math.abs(d)<4){ cc.active=false; cc.cool=2.2; }
@@ -1632,18 +1662,47 @@ function ccRuffle(c,top,halfTop,halfW,y,n,r,cols,polyFill,k0,k1,sw){
     c.fillStyle=cols[i%cols.length]; c.beginPath(); c.arc(x+sw*.3,y+off,r,0,Math.PI); c.closePath(); c.fill(); c.stroke();
   }
 }
+function ccDrawFan(c,ph,front){   // 春麗式無影腳：扇形殘影腿（front=裙前較淡的一層）
+  const O=-22, n=front?6:9;
+  for(let i=0;i<n;i++){
+    const u=i/(n-1), ang=-1.08+u*1.5+Math.sin(ph*2.3+i)*0.08, len=front?56:68;
+    const fx=8+Math.cos(ang)*len, fy=O+Math.sin(ang)*len;
+    const [kx,ky,ax,ay]=ccIk(8,O,fx,fy,16,16,-1);
+    const col=CC_RAINBOW[i%CC_RAINBOW.length], al=(front?.32:.26)+.22*Math.abs(Math.sin(ph*1.7+i*.6));
+    c.save(); c.globalAlpha=al; c.strokeStyle=col; c.lineWidth=front?11:14; c.lineCap="round"; c.lineJoin="round";
+    c.beginPath(); c.moveTo(8,O); c.lineTo(kx,ky); c.lineTo(ax,ay); c.stroke();
+    c.globalAlpha=al*.75; c.strokeStyle="#fff"; c.lineWidth=front?4:6;
+    c.beginPath(); c.moveTo(8,O); c.lineTo(kx,ky); c.lineTo(ax,ay); c.stroke();
+    c.globalAlpha=al; c.fillStyle="#ff2e63"; c.strokeStyle="#222"; c.lineWidth=2.2;
+    c.beginPath(); c.arc(ax,ay,6.5,0,7); c.fill(); c.stroke();
+    c.restore();
+  }
+  if(!front){
+    c.save();
+    for(let i=0;i<7;i++){
+      const ang=-1.05+i*0.26;
+      c.globalAlpha=.2; c.strokeStyle=CC_RAINBOW[i%CC_RAINBOW.length]; c.lineWidth=3.5; c.lineCap="round";
+      c.beginPath(); c.moveTo(8+Math.cos(ang)*26,O+Math.sin(ang)*26); c.lineTo(8+Math.cos(ang)*78,O+Math.sin(ang)*78); c.stroke();
+    }
+    c.restore();
+  }
+}
 function drawCancan(c,cc,t){
   const HH=78, ph=cc.ph, st=cc.state;
+  const flurry=st==="kick"&&cc.t>=CC_RUSH;
   // --- 踢腿曲線 k0(前腳,+x)、k1(後腳) ---
   const pos=v=>Math.max(0,v);
   let k0=0,k1=0,fwdKick=false;
   if(st==="dance"){ k0=Math.pow(pos(Math.sin(ph)),.8); k1=Math.pow(pos(Math.sin(ph+Math.PI)),.8); }
-  else if(st==="kick"){ const q=cc.t; k0=q<.25?q/.25*.3:q<.52?.3+(q-.25)/.27*.7:q<.8?1:Math.max(0,1-(q-.8)/.3); k1=.12; fwdKick=true; }
+  else if(st==="kick"&&flurry){
+    const osc=Math.sin(ph*1.15); k0=.72+.28*pos(osc); k1=.72+.28*pos(-osc); fwdKick=true;
+  }
+  else if(st==="kick"){ const q=cc.t/CC_RUSH; k0=q*.5; k1=.12; fwdKick=true; }
   else { k0=.55*Math.pow(pos(Math.sin(ph)),.8); k1=.55*Math.pow(pos(Math.sin(ph+Math.PI)),.8); }
   const hop=(st==="kick")?0:Math.abs(Math.sin(ph*.5))*3.5, sw=-0.03*cc.vx*cc.face+Math.sin(ph*.5)*5;
-  const tilt=Math.sin(ph*.5)*.07-(fwdKick?k0*.1:0);
+  const tilt=Math.sin(ph*.5)*.07-(fwdKick?k0*.1:0)-(flurry?.08:0);
   c.save(); c.translate(cc.x,gy+cc.lane); c.scale(cc.face*1.2,1.2); c.lineJoin="round"; c.lineCap="round";
-  c.translate(0,-hop);
+  c.translate(flurry?-8:0,-hop);
   // ---- 1. 後面的長髮（過肩、隨舞擺動）----
   const hg=c.createLinearGradient(0,-150,0,-30); hg.addColorStop(0,"#ff5db1"); hg.addColorStop(.55,"#c13cff"); hg.addColorStop(1,"#5b6bff");
   c.fillStyle=hg; c.strokeStyle="#2a1038"; c.lineWidth=3.5;
@@ -1661,7 +1720,7 @@ function drawCancan(c,cc,t){
   const legs=[[8,k0,"#ff4fa8"],[-8,k1,"#2ec4ff"]], O=-22;
   const legPts=legs.map(([bx,k,col])=>{
     let fx,fy;
-    if(fwdKick&&bx>0){ fx=bx+38*k; fy=2-40*k; } else { fx=bx+(bx>0?20:12)*k; fy=2-54*k; }
+    if(flurry){ fx=bx+54*k; fy=4-50*k; } else if(fwdKick&&bx>0){ fx=bx+46*k; fy=2-44*k; } else { fx=bx+(bx>0?20:12)*k; fy=2-54*k; }
     const [kx,ky,ax,ay]=ccIk(bx,O,fx,fy,15,15,-1); return {bx,k,col,kx,ky,ax,ay};
   });
   const drawLeg=L=>{
@@ -1674,6 +1733,7 @@ function drawCancan(c,cc,t){
     c.fillStyle="#ff2e63"; c.strokeStyle="#222"; c.lineWidth=3.5; rr(c,-8,-3,26,13,6); c.fill(); c.stroke(); c.fillStyle="#fff"; c.fillRect(-7,6,24,3);
     c.restore();
   };
+  if(flurry) ccDrawFan(c,ph,false);   // 裙後的扇形殘影腿
   for(const L of legPts) if(L.k<=.35) drawLeg(L);
   // ---- 3. 層層蕾絲裙（彩虹荷葉邊＋白襯裙＋紅裙）----
   const fl=1+.05*Math.sin(ph);
@@ -1682,12 +1742,14 @@ function drawCancan(c,cc,t){
   ccRuffle(c,-50,15,35*fl,-33,6,6.5,["#ff2e63","#ff5a8a"],"#ff2e63",k0*.8,k1*.8,sw*.4);
   c.strokeStyle="rgba(255,255,255,.35)"; c.lineWidth=2; for(const x of [-14,0,14]){ c.beginPath(); c.moveTo(x*.5,-48); c.lineTo(x*1.5,-34); c.stroke(); }
   for(const L of legPts) if(L.k>.35) drawLeg(L);
+  if(flurry) ccDrawFan(c,ph,true);    // 裙前再一層，仍在頭後面，不蓋臉
   // ---- 4. 上身（紅色小馬甲＋金邊）----
   c.fillStyle="#ff2e63"; c.strokeStyle="#222"; c.lineWidth=3; rr(c,-14,-74,28,28,9); c.fill(); c.stroke();
   c.fillStyle="#ffd23f"; c.fillRect(-14,-52,28,5); c.strokeStyle="#222"; c.lineWidth=2; c.strokeRect(-14,-52,28,5);
   c.fillStyle="#fff"; for(const y of [-66,-59]){ c.beginPath(); c.arc(0,y,2.2,0,7); c.fill(); }
-  // ---- 5. 手臂（一手高舉）----
-  const armUp=st==="kick"?-2.2+Math.sin(ph*2)*.1:-1.15+Math.sin(ph)*.35, armBack=st==="kick"?2.6:2.2+Math.sin(ph+1)*.3;
+  // ---- 5. 手臂（一手高舉；無影腳時另一手橫伸）----
+  const armUp=flurry?-2.35+Math.sin(ph*3)*.12:st==="kick"?-2.2+Math.sin(ph*2)*.1:-1.15+Math.sin(ph)*.35;
+  const armBack=flurry?.15+Math.sin(ph*4)*.12:st==="kick"?2.6:2.2+Math.sin(ph+1)*.3;
   const skin="#f4c7a0";
   const arm=(sx,a,len)=>{ const hx=sx+Math.cos(a)*len, hy=-70+Math.sin(a)*len; limb(c,sx,-70,hx,hy,8,skin,"#222");
     c.fillStyle="#fff"; c.strokeStyle="#222"; c.lineWidth=2.5; c.beginPath(); c.arc(sx,-70,6,0,7); c.fill(); c.stroke();
@@ -1712,6 +1774,22 @@ function drawCancan(c,cc,t){
   c.restore();
   c.restore();
 }
+function drawCancanBanner(c){   // 「無影腳！」貼在她外側腰際，避開兩人的臉和 Ste 的對話框
+  const cc=G.cc; if(!cc||!cc.active||!(cc.callout>0)) return;
+  const max=1.15, t=cc.callout, a=Math.min(1,t/.14,(t<.2?t/.2:1));
+  const pop=1+Math.max(0,1-Math.min(1,(max-t)/.16))*.28;
+  const text="無影腳！", size=landscape?26:30;
+  c.save(); c.font="900 "+size+"px "+CONFIG.FONT;
+  const tw=c.measureText(text).width+18, th=size*1.55;
+  const x=clamp(cc.x-cc.face*108, tw/2+8, W-tw/2-8), y=gy-96;
+  c.globalAlpha=a; c.translate(x,y); c.rotate(-.14* (cc.face||1)); c.scale(pop,pop);
+  c.fillStyle="#ff3d7f"; c.strokeStyle="#fff"; c.lineWidth=5; c.lineJoin="round";
+  rr(c,-tw/2,-th/2,tw,th,12); c.fill(); c.stroke();
+  c.strokeStyle="#ffd23f"; c.lineWidth=2.5; rr(c,-tw/2+3,-th/2+3,tw-6,th-6,10); c.stroke();
+  c.fillStyle="#fff"; c.textAlign="center"; c.textBaseline="middle"; c.fillText(text,0,1);
+  c.restore();
+}
+
 function bubbleW(c,text,size){ c.save(); c.font="900 "+size+"px "+CONFIG.FONT; const w=c.measureText(text).width+size*1.1; c.restore(); return w; }
 function bubbleSide(c,x,y,text,size,dir){   // 在頭旁邊的對話框（橫向時上方被 HUD 佔住）
   c.save(); c.font="900 "+size+"px "+CONFIG.FONT; c.textAlign="center"; c.textBaseline="middle";
@@ -1760,6 +1838,7 @@ function drawFx(c){
     } else if(f.k==="star"){ c.save(); c.globalAlpha=a; c.fillStyle=f.color; c.strokeStyle="rgba(43,58,103,.6)"; c.lineWidth=2; star(c,f.x,sy,f.size*(.5+a*.7),f.rot+(1-a)*3); c.fill(); c.stroke(); c.restore(); }
     else if(f.k==="dust"){ c.save(); c.globalAlpha=a*.7; c.fillStyle=f.color; c.beginPath(); c.arc(f.x,sy,f.size*(1.3-a*.5),0,7); c.fill(); c.restore(); }
     else if(f.k==="conf"){ c.save(); c.translate(f.x,gy-f.y); c.rotate(f.rot); c.fillStyle=f.color; c.globalAlpha=Math.min(1,a*3); c.fillRect(-f.size/2,-f.size/4,f.size,f.size/2); c.restore(); }
+    else if(f.k==="ring"){ const r=(f.r0||6)+((f.r1||36)-(f.r0||6))*(1-a); c.save(); c.globalAlpha=Math.min(1,a*1.4); c.strokeStyle=f.color; c.lineWidth=3.2+2.2*a; c.beginPath(); c.arc(f.x,sy,r,0,7); c.stroke(); c.restore(); }
   }
 }
 
@@ -2085,6 +2164,7 @@ function render(){
   for(const d of G.dbs){ c.fillStyle="rgba(60,50,20,.2)"; c.beginPath(); c.ellipse(d.x,gy+14,18,5,0,0,7); c.fill(); drawDumbbell(c,d.x,gy-d.y,d.rot,15); }
   drawFx(c);
   drawHeroBubble(c);
+  drawCancanBanner(c);
   if(G.bub){ const m=G.mon, b=G.bub; const k=Math.min(1,(b.max-b.t)/.12); c.save(); c.translate(0,(1-k)*8); c.globalAlpha=Math.min(1,b.t/.2)*k;
     const broOn=G.bros&&G.bros.length; bubble(c, broOn?m.x:m.x+m.facing*80, gy-CONFIG.MONSTER_H*(broOn?1.12:.9), b.text,22, broOn?0:-m.facing*34,true); c.restore(); }
   if(G.ult&&(G.ult.active||(G.ult.bombs&&G.ult.bombs.length))) drawUlt(c,t);
