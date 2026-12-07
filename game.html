@@ -659,7 +659,7 @@ function newGame(){
     hero:{x:Math.max(W*0.22,heroMinX+50),y:0,vy:0,vx:0,hp:CONFIG.HERO_HP,max:CONFIG.HERO_HP,facing:1,atkT:0,atkType:"",hitDone:true,stun:0,inv:0,crouch:false,walkT:0,moving:false,buf:{},hs:{a:0,v:0,s:0,sv:0},dizzy:0,flat:0,landT:0},
     mon:{x:W*0.72,hp:CONFIG.MON_HP,max:CONFIG.MON_HP,facing:-1,state:"idle",st:0,flash:0,stun:0,stunImm:0,vx:0,nextThrow:2.4,swipeCd:2,hitDone:true,aimH:34,burst:0},
     bros:[], dbs:[], fx:[], bub:null, hbub:null, slow:0, said:{},
-    cc:{active:false,n:0,state:"",t:0,x:0,dir:1,face:-1,lane:14,ph:0,vx:0,fast:false,callPending:false,hit:false,said:false,cool:0,sp:300,nHit:0,vKick:0,callout:0,flurried:false,whiff:false},
+    cc:{active:false,n:0,state:"",t:0,x:0,dir:1,face:-1,lane:14,ph:0,vx:0,fast:false,callPending:false,hit:false,said:false,cool:0,sp:300,nHit:0,vKick:0,callout:0,flurried:false,whiff:false,dudu:false},
     bk:{cd:CONFIG.BACKUP_START_CD, active:false, t:0},
     ult:{used:false, active:false, t:0, ufo:null, bombs:[], flash:0, sliver:false, dropped:0},
     chest:{p:0, state:"closed", drop:0, t:0, group:"", fakedOut:false},
@@ -1559,7 +1559,7 @@ function drawMonster(c,m,t){
  *  康康舞美女（怪物的幫手）— 擺爛迷因風：大假髮＋小身體
  *  出場：倒數 0:50 / 0:40 / 0:20（CONFIG.CANCAN_TIMES）；不和援兵兄弟同時在畫面上。
  *  流程 ≈ 5 秒：跳著康康舞走進來 → 原地高踢 → 衝上前使出春麗式無影腳（CANCAN_DMG 點，分 CANCAN_HITS 下）→ 跳舞離場
- *  Ste 看到她會說「是在搞笑吧」
+ *  Ste 看到她會說「是在搞笑吧」；被無影腳踢中時改說「妳好壞 嘟嘟嘟」
  * ===================================================================== */
 const CC_RAINBOW=["#ff3d7f","#ffd23f","#3bceac","#4d9de0","#9b5de5","#ff9f1c"];
 const CC_RUSH=.45, CC_FLURRY=1.2, CC_VKICKS=8;
@@ -1573,7 +1573,7 @@ function startCancan(){
   const cc=G.cc, m=G.mon, h=G.hero;
   cc.dir=standPos(h,m,m.x>=h.x?1:-1);
   cc.active=true; cc.state="in"; cc.t=0; cc.hit=false; cc.fast=false; cc.said=false; cc.ph=0; cc.vx=0;
-  cc.nHit=0; cc.vKick=0; cc.callout=0; cc.flurried=false; cc.whiff=false;
+  cc.nHit=0; cc.vKick=0; cc.callout=0; cc.flurried=false; cc.whiff=false; cc.dudu=false;
   cc.x=cc.dir>0?W+80:-80; cc.lane=0; cc.face=-cc.dir;
   cc.sp=clamp(Math.abs(clamp(h.x+cc.dir*ccDance(),50,W-50)-cc.x)/1.5,200,380);
   sfx("cancan");
@@ -1587,6 +1587,7 @@ function cancanHit(i){
   const h=G.hero, cc=G.cc; if(G.mode!=="play") return;
   const side=sign(cc.x-h.x)||-h.facing, ix=h.x-side*22, iy=54+h.y;
   fxBurst(ix,iy,7,["#ff4fa8","#ffd23f","#fff","#4d9de0","#9b5de5"]);
+  if(!cc.dudu){ cc.dudu=true; G.hbub={text:"妳好壞 嘟嘟嘟",t:1.8,max:1.8}; }   // 每輪無影腳命中一次（含叮！）；若還在說「是在搞笑吧」就換成這句
   if(heroBackupSafe()){ G.fx.push({k:"text",x:h.x+(i%2?16:-16),y:64+h.y-(i%3)*8,vy:12,life:.6,max:.6,text:"叮！",color:"#7af6ff",size:24}); sfx("squeak"); return; }
   const dmg=cancanTickDmg(i), dealt=Math.min(dmg,Math.max(0,h.hp-1));   // 絕不把 Ste 打到 1 以下
   if(dealt>0) h.hp-=dealt;
@@ -1802,12 +1803,21 @@ function bubbleSide(c,x,y,text,size,dir){   // 在頭旁邊的對話框（橫向
 }
 function drawHeroBubble(c){
   const b=G.hbub; if(!b) return; const h=G.hero, k=Math.min(1,(b.max-b.t)/.12);
+  const size=22;   // 「是在搞笑吧」「妳好壞 嘟嘟嘟」皆 ≥22px
   c.save(); c.globalAlpha=Math.min(1,b.t/.2)*k; c.translate(0,(1-k)*8);
-  if(!landscape) bubble(c,h.x,gy-252,b.text,22,0,true);
+  if(!landscape) bubble(c,h.x,gy-252,b.text,size,0,true);
   else {
-    const w=bubbleW(c,b.text,22), cd=G.cc&&G.cc.dir||1;
-    let dir=-cd; if(h.x+dir*(46+w+14)<6||h.x+dir*(46+w+14)>W-6) dir=cd;   // 對話框放在她不在的那側（放不下才換邊）
-    bubbleSide(c,h.x+dir*(46+w/2+12),gy-150,b.text,22,dir);
+    const w=bubbleW(c,b.text,size), cd=G.cc&&G.cc.dir||1;
+    let dir=-cd;   // 優先放在她（和「無影腳！」）的對面
+    let x=h.x+dir*(46+w/2+12);
+    const fits=x>=w/2+8 && x<=W-w/2-8;
+    if(!fits){
+      // 較長句子不要換到她那一側（會蓋臉或貼紙）；改在外側就地夾進畫面
+      x=clamp(x,w/2+8,W-w/2-8);
+    }
+    let y=gy-150;
+    if(Math.abs(x-h.x)<w/2+46) y=Math.max(118, gy-200);   // 太靠近臉就往上移，避開臉、傷害數字和 HUD
+    bubbleSide(c,x,y,b.text,size,dir);
   }
   c.restore();
 }
